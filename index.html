@@ -80,4 +80,434 @@ for(let id of ['save','csv','zip','clearAll'])$(id).disabled=true;openDb().then(
 initReagent();initNest();
 })();
 
-</script></body></html>
+</script>
+
+<style>
+/* ==============================
+   Lab Toolkit 马卡龙主题
+   ============================== */
+
+:root {
+    --background: #FAF8FF;
+    --card: #FFFFFF;
+    --text: #292633;
+    --muted: #6E6878;
+    --border: #E5DEEC;
+
+    --purple: #E1D5FF;
+    --yellow: #FFF2B5;
+    --green: #D4F2DC;
+    --pink: #FFDCE9;
+    --blue: #D5E9FF;
+    --orange: #FFE1C8;
+
+    --accent: #B39DDB;
+    --danger: #A34459;
+}
+
+/* 全局背景 */
+
+body {
+    background: var(--background);
+    color: var(--text);
+}
+
+/* 首页标题 */
+
+header {
+    background: var(--purple);
+    color: var(--text);
+    border-radius: 24px;
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 20px rgba(179,157,219,0.15);
+}
+
+header p {
+    color: var(--muted);
+}
+
+h1, h2, h3 {
+    color: var(--text);
+}
+
+small, .muted, footer {
+    color: var(--muted);
+}
+
+/* 首页功能卡片 */
+
+.tile {
+    border: 1px solid rgba(0,0,0,0.07);
+    border-radius: 20px;
+    color: var(--text);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+    transition: transform 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.tile span {
+    color: var(--text);
+}
+
+.tile p {
+    color: var(--muted);
+}
+
+.tile:hover {
+    border-color: var(--accent);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+}
+
+.tile:active {
+    transform: scale(0.97);
+}
+
+/* 五个功能分别设置主题颜色 */
+
+/* 细胞接种：奶油黄 */
+.tile[data-page="seeding"] {
+    background: var(--yellow);
+}
+
+/* 试剂配制：薄荷绿 */
+.tile[data-page="reagent"] {
+    background: var(--green);
+}
+
+/* 质粒转染：蜜桃粉 */
+.tile[data-page="transfection"] {
+    background: var(--pink);
+}
+
+/* 筑巢实验：晴空蓝 */
+.tile[data-page="nest"] {
+    background: var(--blue);
+}
+
+/* 动物给药：奶油橙 */
+.tile[data-page="dose"] {
+    background: var(--orange);
+}
+
+/* 内部页面主题 */
+
+#seeding {
+    --module-color: var(--yellow);
+}
+
+#reagent {
+    --module-color: var(--green);
+}
+
+#transfection {
+    --module-color: var(--pink);
+}
+
+#nest {
+    --module-color: var(--blue);
+}
+
+#dose {
+    --module-color: var(--orange);
+}
+
+/* 功能页面标题 */
+
+main > section:not(#home) > h2 {
+    background: var(--module-color);
+    padding: 16px 18px;
+    border-radius: 16px;
+}
+
+/* 内容面板 */
+
+.panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.025);
+}
+
+/* 输入框与下拉菜单 */
+
+label {
+    color: var(--muted);
+}
+
+input, select {
+    background: #FFFFFF;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+input:focus, select:focus {
+    border-color: var(--accent);
+    outline: 2px solid var(--purple);
+}
+
+/* 主要按钮 */
+
+button {
+    background: var(--purple);
+    color: var(--text);
+    border-radius: 12px;
+    transition: background 0.2s ease;
+}
+
+button:not(.tile):hover {
+    background: #D3C1F5;
+}
+
+button.secondary {
+    background: var(--module-color, var(--green));
+    color: var(--text);
+}
+
+button.remove {
+    background: var(--pink);
+    color: var(--danger);
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* 计算结果 */
+
+.result {
+    background: var(--module-color, var(--yellow));
+    color: var(--text);
+    border-radius: 14px;
+    padding: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+#csVolume {
+    color: var(--text);
+}
+
+/* 表格 */
+
+th {
+    background: #F5F0FA;
+    color: var(--muted);
+}
+
+th, td {
+    border-bottom: 1px solid var(--border);
+}
+
+tbody tr:nth-child(even) {
+    background: #FCFAFF;
+}
+
+/* 提示信息 */
+
+.error {
+    color: var(--danger);
+}
+
+.tag {
+    background: var(--purple);
+    color: var(--text);
+}
+
+/* 减少动画模式 */
+
+@media (prefers-reduced-motion: reduce) {
+    .tile, button {
+        transition: none;
+    }
+
+    .tile:hover, .tile:active {
+        transform: none;
+    }
+}
+
+</style>
+
+<script>
+
+/* ==============================
+   内置模块马卡龙主题
+   试剂配制 + 筑巢实验
+   ============================== */
+
+(() => {
+
+    const moduleCSS = `
+
+        :host {
+            color: var(--text);
+        }
+
+        .panel {
+            background: #FFFFFF;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.025);
+        }
+
+        h3 {
+            color: var(--text);
+        }
+
+        label, .muted, .hint, details {
+            color: var(--muted);
+        }
+
+        input, select {
+            background: #FFFFFF;
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--accent);
+            outline: 2px solid var(--purple);
+        }
+
+        button {
+            background: var(--module-color);
+            color: var(--text);
+            border-radius: 12px;
+            transition: filter 0.2s ease;
+        }
+
+        button:hover {
+            filter: brightness(0.97);
+        }
+
+        button.secondary {
+            background: var(--purple);
+            color: var(--text);
+        }
+
+        button.danger {
+            background: var(--pink);
+            color: var(--danger);
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .tabs button {
+            background: #F2EDF8;
+            color: var(--muted);
+        }
+
+        .tabs button[aria-selected="true"] {
+            background: var(--module-color);
+            color: var(--text);
+            font-weight: 700;
+        }
+
+        .metric {
+            background: var(--module-color);
+            border-radius: 14px;
+            padding: 14px;
+        }
+
+        .metric .value {
+            color: var(--text);
+        }
+
+        .recipe {
+            background: #F5F0FA;
+            color: var(--text);
+            border-radius: 12px;
+        }
+
+        .error {
+            background: var(--pink);
+            color: var(--danger);
+            border-radius: 12px;
+        }
+
+        .photoSlot {
+            background: #FAFCFF;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+        }
+
+        .preview {
+            background: #F0F6FF;
+            border: 1px dashed #B8CDE6;
+            color: var(--muted);
+        }
+
+        .scoregrid label {
+            background: #FFFFFF;
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+
+        .scoregrid input:checked + label {
+            background: var(--blue);
+            color: var(--text);
+            border-color: #8DB6E3;
+            font-weight: 700;
+        }
+
+        .scoregrid input:focus-visible + label {
+            outline: 3px solid var(--accent);
+        }
+
+        .rec {
+            border-top: 1px solid var(--border);
+        }
+
+        .thumb {
+            background: var(--blue);
+        }
+
+        .empty {
+            color: var(--muted);
+        }
+
+    `;
+
+    ["reagentNative", "nestNative"].forEach(id => {
+
+        const host = document.getElementById(id);
+
+        if (host && host.shadowRoot) {
+
+            const style = document.createElement("style");
+
+            style.textContent = moduleCSS;
+
+            host.shadowRoot.appendChild(style);
+
+        }
+
+    });
+
+})();
+
+</script>
+
+
+
+</body></html>
