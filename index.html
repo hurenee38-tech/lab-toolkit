@@ -23,7 +23,7 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
   <div class="panel">
     <h3>条件组</h3>
     <form id="plateGroupForm">
-      <label>名称<input id="plateGroupName" maxlength="80" required placeholder="例如 Veh + DA"></label>
+      <label>名称<input id="plateGroupName" maxlength="80" required placeholder="    "></label>
       <label>颜色<input id="plateColor" type="color" value="#a9c8ef"></label>
       <button type="submit" aria-label="添加实验条件" title="添加实验条件">+1</button>
     </form>
@@ -73,7 +73,7 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
     </div>
   </div>
 </section>
-<footer>Lab Toolkit · 科研用途 · 所有新增计算均在当前设备完成</footer></main><script>
+<footer>Lab Toolkit · 科研用途</footer></main><script>
 'use strict';const $=id=>document.getElementById(id);const fmt=n=>n.toFixed(2);function show(name){for(const id of ['home','seeding','reagent','nest','transfection','dose','plate'])$(id).hidden=id!==name;document.body.classList.toggle('tool-open',name!=='home');window.scrollTo(0,0)}document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));function number(el,allowZero=false){const n=Number(el.value);if(el.value.trim()===''||!Number.isFinite(n)||(allowZero?n<0:n<=0))throw Error('请检查所有必填数值，必须为'+(allowZero?'非负':'正')+'数。');return n}function el(tag,txt){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e}function field(title,value,type='text'){const l=el('label',title),i=el('input');i.type=type;i.value=value;if(type==='number'){i.min='0';i.step='any'}l.append(i);return l}function row(parent,fields){const r=el('div');r.className='entry';fields.forEach(f=>r.append(field(...f)));const b=el('button','删除');b.className='remove';b.type='button';b.onclick=()=>{if(parent.children.length>1){r.remove();if(parent.id==='plasmids')updatePRatios();invalidate(parent.id==='plasmids'?'T':'D')}};r.append(b);parent.append(r);invalidate(parent.id==='plasmids'?'T':'D')}
 let dataT=null,dataD=null;function invalidate(which){if(which==='T'){dataT=null;$('csvT').disabled=true;$('tResult').replaceChildren()}else{dataD=null;$('csvD').disabled=true;$('dResult').replaceChildren()}}function updatePRatios(){const rs=[...$('plasmids').children];rs.forEach(r=>r.querySelectorAll('label')[2].hidden=rs.length===1)}function addP(name='',conc='',ratio='1'){row($('plasmids'),[['质粒名称',name],['浓度 (ng/µL)',conc,'number'],['质量比',ratio,'number']]);updatePRatios()}function addA(name='',weight=''){row($('animals'),[['耳标 / 编号',name],['体重 (g)',weight,'number']])}addP('Plasmid 1','','1');addA('1','');$('addPlasmid').onclick=()=>addP();$('addAnimal').onclick=()=>addA(String($('animals').children.length+1));$('transfection').addEventListener('input',()=>invalidate('T'));$('dose').addEventListener('input',()=>invalidate('D'));
 function render(target,heads,rows,summary){target.replaceChildren();const wrap=el('div');wrap.className='scroll';const t=el('table'),thead=el('thead'),tr=el('tr');heads.forEach(x=>tr.append(el('th',x)));thead.append(tr);t.append(thead);const body=el('tbody');for(const vals of rows){const r=el('tr');vals.forEach(x=>r.append(el('td',x)));body.append(r)}t.append(body);wrap.append(t);target.append(wrap);const s=el('p',summary);s.className='result';target.append(s)}function fail(target,e){target.replaceChildren();const p=el('p',e.message);p.className='error';target.append(p)}
