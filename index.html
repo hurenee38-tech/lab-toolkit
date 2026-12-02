@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#163b39"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="plate-layout.css"><title>Lab Toolkit · 科研实验助手</title><style>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#163b39"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="plate-layout.css?v=1.5"><title>Lab Toolkit · 科研实验助手</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6f5;color:#173331;font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,sans-serif}main{max-width:860px;margin:auto;padding:20px 18px 44px}header{background:#163b39;color:white;padding:27px 23px;border-radius:24px;margin-bottom:24px}header h1{font-size:32px;letter-spacing:-1px;margin:0}header p{margin:5px 0;color:#c2e1da}h2{font-size:20px;margin:24px 0 12px}h3{margin:0;font-size:18px}small,.muted{color:#526b66;font-size:13px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.tile,.panel{background:white;border:1px solid #d6e3df;border-radius:18px;padding:18px}.tile{text-decoration:none;color:inherit;display:block;text-align:left;cursor:pointer;min-height:138px;font:inherit}.tile:hover{border-color:#43867c}.tile span{display:block;color:#287166;font-size:26px;margin-bottom:8px}.tile p{margin:5px 0 0;color:#526b66;font-size:13px}.panel{margin:12px 0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}label{display:block;font-size:13px;color:#42615c}input,select{display:block;width:100%;min-width:0;border:1px solid #bdceca;border-radius:9px;padding:10px 9px;margin-top:5px;color:#173331;background:#fcfefd;font:inherit;font-size:16px}button{font:inherit;border:0;border-radius:10px;padding:10px 15px;background:#246d61;color:#fff;cursor:pointer}button.secondary{background:#e3efeb;color:#22584f}button.remove{background:#f5e8e5;color:#873c32;padding:7px 10px}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #559e8d;outline-offset:2px}.toolbar{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0}.entry{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:8px;align-items:end;margin:10px 0}.animals .entry{grid-template-columns:1.5fr 1fr auto}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #e4ece9}th{font-size:12px;color:#526b66}td:not(:first-child),th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.error{color:#a13e30}.result{background:#edf6f2;border-radius:12px;padding:12px}.back{margin-bottom:12px}.tag{font-size:12px;color:#32695f;background:#e3efeb;padding:4px 8px;border-radius:12px}footer{color:#607a73;font-size:12px;text-align:center;margin:26px 0} [hidden]{display:none!important}@media(max-width:450px){main{padding:12px}header{padding:21px}.tile{min-height:125px;padding:14px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.entry{grid-template-columns:1fr 1fr}.entry label:first-child{grid-column:1/-1}.animals .entry{grid-template-columns:1fr 1fr auto}.animals .entry label:first-child{grid-column:auto}.panel{padding:13px}.entry .remove{justify-self:start}}
 body.tool-open header{display:none}body.tool-open footer{display:none}@media(max-width:450px){}
 </style></head><body><main><header><span style="font-size:13px;letter-spacing:2px">RESEARCH UTILITIES</span><h1>Lab Toolkit</h1><p>科研实验助手 · Laboratory Assistant</p><button id="install" hidden class="secondary">安装到桌面</button></header><section id="home"><h2>细胞实验 <small>Cell Experiments</small></h2><div class="tiles"><button class="tile" data-page="seeding"><span>◫</span><h3>细胞接种</h3><p>Cell Seeding · 自定义细胞系</p></button><button class="tile" data-page="reagent"><span>◉</span><h3>试剂配制</h3><p>Reagent · 母液与稀释</p></button><button class="tile" data-page="transfection"><span>⌬</span><h3>质粒转染</h3><p>Transfection · EZ Trans 单 / 多质粒</p></button><button class="tile" data-page="plate"><span>⠿</span><h3>96 孔板布孔</h3><p>Plate Layout · 条件分组与板图导出</p></button></div><h2>动物实验 <small>Animal Experiments</small></h2><div class="tiles"><button class="tile" data-page="nest"><span>▣</span><h3>筑巢实验</h3><p>NestLog · 拍照、评分与导出</p></button><button class="tile" data-page="dose"><span>⊕</span><h3>动物给药</h3><p>Dosing · mg/kg 与注射体积</p></button></div><p class="muted">成功缓存后可离线使用。筑巢照片和评分保存在本地浏览器，请定期导出备份。iOS用户可通过“添加到主屏幕”将快捷方式添加到桌面。</p></section>
@@ -8,31 +8,21 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
   <h2>96 孔板布孔模拟器</h2>
 
   <div class="panel plate-settings">
-    <div class="fields">
-      <label>实验标题<input id="plateTitle" value="96 孔板布孔图" maxlength="100"></label>
-    </div>
-    <div class="toolbar">
-      <button type="button" class="secondary" id="plateImport">导入 JSON</button>
-      <button type="button" class="secondary" id="plateExport">导出 JSON 模板</button>
-      <button type="button" id="platePng">导出 PNG</button>
-      <input type="file" id="plateFile" accept=".json,application/json" hidden>
-    </div>
-  <p class="muted" id="plateStatus" role="status"></p>
-  </div>
-
-  <div class="panel">
-    <h3>条件组</h3>
-    <form id="plateGroupForm">
-      <label>名称<input id="plateGroupName" maxlength="80" required></label>
-      <label>颜色<input id="plateColor" type="color" value="#a9c8ef"></label>
-      <button type="submit" aria-label="添加实验条件" title="添加实验条件">+1</button>
+    <h3>分组设置</h3>
+    <label class="plate-setting-row"><span>实验名称</span><input id="plateTitle" value="96 孔板布孔图" maxlength="100"></label>
+    <form id="plateGroupForm" class="plate-setting-row">
+      <label for="plateGroupName">组别名称</label>
+      <div class="plate-group-entry">
+        <input id="plateGroupName" maxlength="80" required>
+        <input id="plateColor" type="color" value="#a9c8ef" aria-label="组别颜色" title="组别颜色">
+        <button type="submit" aria-label="添加实验条件">添加组别</button>
+      </div>
     </form>
     <div class="plate-groups" id="plateGroups" role="group" aria-label="布孔条件组"></div>
     <div class="toolbar">
       <button type="button" class="secondary" id="plateInspect" aria-pressed="true">仅查看孔位</button>
       <button type="button" class="remove" id="plateDeleteGroup" disabled>删除当前条件组</button>
     </div>
-    <p class="muted">选择条件组后点击圆孔，切换至「仅查看孔位」可查看已有分组和备注。</p>
   </div>
 
   <div class="panel plate-board" aria-labelledby="platePreviewTitle">
@@ -40,26 +30,30 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
       <h3 id="platePreviewTitle">96 孔板布孔图</h3>
       <span class="muted" id="plateCount"></span>
     </div>
-    <button type="button" class="secondary" id="plateRangeMode" aria-pressed="false" aria-controls="plateRangeControls">框选孔位</button>
+    <p class="muted plate-drag-help">选择组别后，点击单孔或拖过多个孔即可填色。</p>
+    <button type="button" class="secondary" id="plateRangeMode" aria-pressed="false" aria-describedby="plateCornerHelp">点选对角孔</button>
+    <p class="muted" id="plateCornerHelp" hidden>依次点两个对角孔，再点击「填充所选孔」。</p>
+    <div class="plate-scroll" tabindex="0" role="region" aria-label="96 孔板，可横向滚动">
+      <div class="plate-grid" id="plateGrid" role="group" aria-label="A 至 H 行，1 至 12 列"></div>
+    </div>
     <div id="plateRangeControls" hidden>
-      <p class="muted">拖过一块孔位，或依次点击两个对角孔。选好范围后，在上方选择条件组，再点击「填充所选孔」。</p>
+      <p class="muted" id="plateRangeStatus" role="status"></p>
       <div class="toolbar">
         <button type="button" id="plateFillRange" disabled>填充所选孔</button>
         <button type="button" class="secondary" id="plateClearRange" disabled>清除所选分组</button>
         <button type="button" class="secondary" id="plateCancelRange" disabled>取消选区</button>
       </div>
+    </div>
+    <details class="plate-region-options">
+      <summary>命名分区（可选）</summary>
+      <p class="muted">先拖选孔位，再给选区命名。</p>
       <form id="plateRegionForm">
         <label>分区名称<input id="plateRegionName" maxlength="40" required></label>
         <button type="submit" id="plateSetRegion" disabled>设为命名分区</button>
         <button type="button" class="secondary" id="plateClearRegion" disabled>移除分区名称</button>
       </form>
-      <p class="muted" id="plateRangeStatus" role="status"></p>
-    </div>
-    <p class="muted plate-region-help">相邻的同条件孔会自动合并成区。使用「框选孔位」可为任意范围命名。</p>
-    <div class="plate-scroll" tabindex="0" role="region" aria-label="96 孔板，可横向滚动">
-      <div class="plate-grid" id="plateGrid" role="group" aria-label="A 至 H 行，1 至 12 列"></div>
-    </div>
-    <ul id="plateRegionLegend" aria-label="命名分区图例" hidden></ul>
+      <ul id="plateRegionLegend" aria-label="命名分区图例" hidden></ul>
+    </details>
     <div class="toolbar" id="plateSingleTools">
       <button type="button" class="secondary" id="plateFillRow" disabled>填充当前行</button>
       <button type="button" class="secondary" id="plateFillColumn" disabled>填充当前列</button>
@@ -72,6 +66,13 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
       <label id="plateNoteField" hidden>备注<textarea id="plateNote" rows="2" maxlength="500"></textarea></label>
     </div>
   </div>
+  <div class="toolbar">
+    <button type="button" class="secondary" id="plateImport">导入 JSON</button>
+    <button type="button" class="secondary" id="plateExport">导出 JSON 模板</button>
+    <button type="button" id="platePng">导出 PNG</button>
+    <input type="file" id="plateFile" accept=".json,application/json" hidden>
+  </div>
+  <p class="muted" id="plateStatus" role="status"></p>
 </section>
 <footer>Lab Toolkit · 科研用途</footer></main><script>
 'use strict';const $=id=>document.getElementById(id);const fmt=n=>n.toFixed(2);function show(name){for(const id of ['home','seeding','reagent','nest','transfection','dose','plate'])$(id).hidden=id!==name;document.body.classList.toggle('tool-open',name!=='home');window.scrollTo(0,0)}document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));function number(el,allowZero=false){const n=Number(el.value);if(el.value.trim()===''||!Number.isFinite(n)||(allowZero?n<0:n<=0))throw Error('请检查所有必填数值，必须为'+(allowZero?'非负':'正')+'数。');return n}function el(tag,txt){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e}function field(title,value,type='text'){const l=el('label',title),i=el('input');i.type=type;i.value=value;if(type==='number'){i.min='0';i.step='any'}l.append(i);return l}function row(parent,fields){const r=el('div');r.className='entry';fields.forEach(f=>r.append(field(...f)));const b=el('button','删除');b.className='remove';b.type='button';b.onclick=()=>{if(parent.children.length>1){r.remove();if(parent.id==='plasmids')updatePRatios();invalidate(parent.id==='plasmids'?'T':'D')}};r.append(b);parent.append(r);invalidate(parent.id==='plasmids'?'T':'D')}
@@ -580,5 +581,5 @@ tbody tr:nth-child(even) {
 
 
 
-<script src="plate-layout.js?v=1.4.4"></script>
+<script src="plate-layout.js?v=1.5"></script>
 </body></html>

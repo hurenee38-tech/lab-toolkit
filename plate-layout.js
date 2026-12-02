@@ -33,6 +33,7 @@
     let activeGroup = null;
     let activeWell = null;
     let range = null;
+    let cornerMode = false;
     let awaitingCorner = false;
     let drag = null;
     let nextGroupId = 1;
@@ -66,13 +67,8 @@
             button.textContent = id;
             button.dataset.well = id;
             button.addEventListener('click', event => {
-                if (!rangeControls.hidden) {
-                    if (event.detail === 0) selectCorner(id);
-                    return;
-                }
-                activeWell = id;
-                if (activeGroup) plateData[id].groupId = activeGroup;
-                updateWells();
+                // Pointer capture handles painting and corner selection on pointerup.
+                if (event.detail === 0 || (!activeGroup && !cornerMode)) selectWell(id);
             });
             wellButtons.set(id, button);
             const cell = document.createElement('div');
@@ -140,6 +136,7 @@
     }
 
     function updateGroupSelection() {
+        grid.classList.toggle('painting', Boolean(activeGroup));
         for (const button of groupList.querySelectorAll('button')) {
             button.setAttribute('aria-pressed', String(button.dataset.group === activeGroup));
         }
@@ -182,7 +179,19 @@
         return { start, first, last, ids };
     }
 
+    function selectWell(id) {
+        if (cornerMode) {
+            selectCorner(id);
+            return;
+        }
+        range = null;
+        activeWell = id;
+        if (activeGroup) plateData[id].groupId = activeGroup;
+        updateWells();
+    }
+
     function selectCorner(id) {
+        activeWell = null;
         range = awaitingCorner ? rectangle(range.start, id) : rectangle(id, id);
         awaitingCorner = !awaitingCorner;
         updateWells();
@@ -196,18 +205,17 @@
     }
 
     rangeToggle.addEventListener('click', () => {
-        const enabled = rangeControls.hidden;
-        rangeToggle.setAttribute('aria-pressed', String(enabled));
-        rangeControls.hidden = !enabled;
-        grid.classList.toggle('range-mode', enabled);
-        byId('plateSingleTools').hidden = enabled;
-        byId('plateSingleDetail').hidden = enabled;
+        cornerMode = !cornerMode;
+        rangeToggle.setAttribute('aria-pressed', String(cornerMode));
+        byId('plateCornerHelp').hidden = !cornerMode;
+        grid.classList.toggle('range-mode', cornerMode);
         cancelRange();
     });
 
     grid.addEventListener('pointerdown', event => {
         const start = event.target.closest('[data-well]')?.dataset.well;
-        if (rangeControls.hidden || !start || !event.isPrimary || event.button !== 0) return;
+        if (!start || !event.isPrimary || event.button !== 0 ||
+            (event.pointerType === 'touch' && !activeGroup && !cornerMode)) return;
         grid.setPointerCapture(event.pointerId);
         drag = { pointerId: event.pointerId, start, end: start, preview: null };
     });
@@ -226,12 +234,14 @@
         const { start, preview } = drag;
         drag = null;
         if (!preview) {
-            selectCorner(start);
+            selectWell(start);
             return;
         }
         range = preview;
         awaitingCorner = false;
-        updateWells();
+        activeWell = null;
+        if (!cornerMode && activeGroup) fillWells(range.ids);
+        else updateWells();
     });
 
     grid.addEventListener('lostpointercapture', event => {
@@ -246,7 +256,7 @@
     });
 
     byId('plate').addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !rangeControls.hidden && (range || drag)) {
+        if (event.key === 'Escape' && (range || drag)) {
             cancelRange();
         }
     });
@@ -289,14 +299,17 @@
     function updateWells() {
         const selection = drag?.preview || range;
         const selectedIds = new Set(selection?.ids);
+        const previewGroup = drag?.preview && !cornerMode ? groups.get(activeGroup) : null;
+        rangeControls.hidden = !selection;
         let filled = 0;
         for (const [id, button] of wellButtons) {
             const well = plateData[id];
             const group = groups.get(well.groupId);
             if (group) filled++;
-            button.style.setProperty('--well-fill', group?.color || empty);
-            button.style.setProperty('--well-ink', textColor(group?.color));
-            const pressed = rangeControls.hidden ? id === activeWell : selectedIds.has(id);
+            const displayGroup = selectedIds.has(id) && previewGroup ? previewGroup : group;
+            button.style.setProperty('--well-fill', displayGroup?.color || empty);
+            button.style.setProperty('--well-ink', textColor(displayGroup?.color));
+            const pressed = selection ? selectedIds.has(id) : id === activeWell;
             button.setAttribute('aria-pressed', String(pressed));
             const cell = button.parentElement;
             const edges = regionEdges(id);

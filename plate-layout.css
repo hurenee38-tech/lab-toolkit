@@ -21,12 +21,23 @@
     cursor: default;
 }
 
-#plateGroupForm {
+.plate-setting-row {
     display: grid;
-    grid-template-columns: minmax(120px, 1fr) 48px auto;
-    align-items: end;
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: center;
     gap: 10px;
     margin: 12px 0;
+}
+
+.plate-group-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.plate-setting-row input {
+    margin: 0;
 }
 
 #plateColor {
@@ -173,44 +184,59 @@
 }
 
 @media (max-width: 450px) {
-    #plateGroupForm {
-        grid-template-columns: 1fr 48px;
+    .plate-setting-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
     }
+}
 
-    #plateGroupForm button {
-        grid-column: 1 / -1;
-        justify-self: start;
-    }
+.plate-drag-help {
+    margin: 0 0 8px;
 }
 
 #plateRangeMode {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
-#plateRangeControls .toolbar {
-    margin-top: 8px;
-}
-
-#plateRangeControls p {
+#plateCornerHelp {
     margin: 0 0 10px;
 }
 
-#plateRangeControls #plateRangeStatus {
-    margin-top: 10px;
+#plateRangeControls {
+    margin-top: 12px;
 }
 
-#plate .plate-grid.range-mode .plate-well {
+#plateRangeControls .toolbar,
+#plateRangeStatus {
+    margin: 5px 0 0;
+}
+
+#plate .plate-well {
     cursor: crosshair;
-    touch-action: none;
     user-select: none;
 }
 
-#plate .plate-grid.range-mode .plate-well[aria-pressed="true"] {
+#plate .plate-grid.painting .plate-well,
+#plate .plate-grid.range-mode .plate-well {
+    touch-action: none;
+}
+
+#plate .plate-well[aria-pressed="true"] {
     box-shadow: 0 0 0 3px #67509a35;
 }
 
-.plate-region-help {
-    margin-top: 0;
+.plate-region-options {
+    margin: 14px 0;
+}
+
+.plate-region-options summary {
+    color: var(--plate-muted);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.plate-region-options p {
+    margin: 8px 0 0;
 }
 
 #plateRegionForm {
