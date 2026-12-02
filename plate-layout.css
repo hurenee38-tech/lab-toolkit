@@ -1,0 +1,173 @@
+.tile[data-page="plate"] {
+    background: #dfe1fa;
+}
+
+#plate {
+    --module-color: #dfe1fa;
+    --plate-ink: #302d40;
+    --plate-muted: #615771;
+    --plate-shell: #f2f0f7;
+    --plate-line: #d1cadc;
+    --plate-empty: #fdfcff;
+    --plate-focus: #67509a;
+}
+
+#plate .toolbar {
+    margin-bottom: 0;
+}
+
+#plate button:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+#plateGroupForm {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) 48px auto;
+    align-items: end;
+    gap: 10px;
+    margin: 12px 0;
+}
+
+#plateColor {
+    height: 44px;
+    padding: 4px;
+}
+
+.plate-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#plate .plate-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--plate-line);
+    background: #fff;
+    color: var(--plate-ink);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.plate-swatch {
+    flex: 0 0 14px;
+    height: 14px;
+    border: 1px solid var(--plate-line);
+    border-radius: 50%;
+}
+
+#plate [aria-pressed="true"] {
+    outline: 2px solid var(--plate-focus);
+    outline-offset: 1px;
+}
+
+#plate button:focus-visible,
+.plate-scroll:focus-visible {
+    outline: 3px solid var(--plate-focus);
+    outline-offset: 3px;
+}
+
+.plate-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+}
+
+.plate-scroll {
+    overflow-x: auto;
+    background: var(--plate-shell);
+    border: 1px solid var(--plate-line);
+    border-radius: 16px;
+}
+
+.plate-grid {
+    display: grid;
+    grid-template-columns: 24px repeat(12, minmax(0, 1fr));
+    gap: clamp(5px, 1vw, 9px);
+    align-items: center;
+    min-width: 550px;
+    padding: 12px;
+    color: var(--plate-muted);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.plate-region {
+    grid-column: span 6;
+    background: #e6e0f1;
+    border-radius: 8px;
+    padding: 4px;
+    overflow-wrap: anywhere;
+}
+
+#plate .plate-well {
+    width: 100%;
+    min-width: 0;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--plate-line);
+    border-radius: 50%;
+    background: var(--well-fill, var(--plate-empty));
+    transition: none;
+    color: var(--well-ink, var(--plate-ink));
+    font-size: clamp(10px, 1.6vw, 13px);
+    font-weight: 700;
+}
+
+#plate .plate-well:hover {
+    box-shadow: 0 0 0 2px #67509a55;
+}
+
+#plate .plate-well[aria-pressed="true"]:focus-visible {
+    outline-offset: 3px;
+}
+
+.plate-detail {
+    margin-top: 16px;
+    padding: 12px;
+    background: #f8f5fc;
+    border-radius: 12px;
+}
+
+.plate-detail p {
+    margin: 4px 0;
+    overflow-wrap: anywhere;
+}
+
+.plate-detail textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px;
+    border: 1px solid var(--plate-line);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 16px;
+    resize: vertical;
+}
+
+#plateStatus:empty {
+    display: none;
+}
+
+@media (max-width: 450px) {
+    #plateGroupForm {
+        grid-template-columns: 1fr 48px;
+    }
+
+    #plateGroupForm button {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
