@@ -425,24 +425,6 @@
             confirm('替换当前板图和条件组？可以先导出 JSON 模板备份。');
     }
 
-    byId('plateExample').addEventListener('click', () => {
-        if (!confirmReplace()) return;
-        const exampleGroups = [
-            'ISO only', 'Veh + DA', 'Sulp + DA', '0.5 μM', '5 μM', '10 μM', '50 μM', '500 μM'
-        ].map((name, index) => ({ id: `example-${index}`, name, color: palette[index] }));
-        const exampleWells = blankPlate();
-        for (const id of wellIds) {
-            exampleWells[id].groupId = exampleGroups[rows.indexOf(id[0])].id;
-            exampleWells[id].region = Number(id.slice(1)) <= 6 ? 'D2L' : 'D2S';
-        }
-        loadPlate({
-            title: 'D2L / D2S 示例布孔图',
-            groups: exampleGroups,
-            plateData: exampleWells
-        });
-        status.textContent = '已载入 D2L / D2S 示例。';
-    });
-
     function validateTemplate(data) {
         if (!data || !Array.isArray(data.groups) || !data.plateData ||
             typeof data.plateData !== 'object' || Array.isArray(data.plateData)) {

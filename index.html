@@ -24,8 +24,8 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
     <h3>条件组</h3>
     <form id="plateGroupForm">
       <label>名称<input id="plateGroupName" maxlength="80" required placeholder="例如 Veh + DA"></label>
-      <label>颜色<input id="plateColor" type="color" value="#a9c8ef">添加实验条件</label>
-      <button type="submit">+1</button>
+      <label>颜色<input id="plateColor" type="color" value="#a9c8ef"></label>
+      <button type="submit" aria-label="添加实验条件" title="添加实验条件">+1</button>
     </form>
     <div class="plate-groups" id="plateGroups" role="group" aria-label="布孔条件组"></div>
     <div class="toolbar">
@@ -49,7 +49,7 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
         <button type="button" class="secondary" id="plateCancelRange" disabled>取消选区</button>
       </div>
       <form id="plateRegionForm">
-        <label>分区名称<input id="plateRegionName" maxlength="40"
+        <label>分区名称<input id="plateRegionName" maxlength="40" required></label>
         <button type="submit" id="plateSetRegion" disabled>设为命名分区</button>
         <button type="button" class="secondary" id="plateClearRegion" disabled>移除分区名称</button>
       </form>
