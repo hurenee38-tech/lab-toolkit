@@ -12,7 +12,6 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
       <label>实验标题<input id="plateTitle" value="96 孔板布孔图" maxlength="100"></label>
     </div>
     <div class="toolbar">
-      <button type="button" class="secondary" id="plateExample">载入 D2L / D2S 示例</button>
       <button type="button" class="secondary" id="plateImport">导入 JSON</button>
       <button type="button" class="secondary" id="plateExport">导出 JSON 模板</button>
       <button type="button" id="platePng">导出 PNG</button>
@@ -25,15 +24,15 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
     <h3>条件组</h3>
     <form id="plateGroupForm">
       <label>名称<input id="plateGroupName" maxlength="80" required placeholder="例如 Veh + DA"></label>
-      <label>颜色<input id="plateColor" type="color" value="#a9c8ef"></label>
-      <button type="submit">添加条件组</button>
+      <label>颜色<input id="plateColor" type="color" value="#a9c8ef">添加实验条件</label>
+      <button type="submit">+1</button>
     </form>
     <div class="plate-groups" id="plateGroups" role="group" aria-label="布孔条件组"></div>
     <div class="toolbar">
       <button type="button" class="secondary" id="plateInspect" aria-pressed="true">仅查看孔位</button>
       <button type="button" class="remove" id="plateDeleteGroup" disabled>删除当前条件组</button>
     </div>
-    <p class="muted">选择条件组后点击圆孔上色。切换至「仅查看孔位」可查看已有分组和备注。</p>
+    <p class="muted">选择条件组后点击圆孔，切换至「仅查看孔位」可查看已有分组和备注。</p>
   </div>
 
   <div class="panel plate-board" aria-labelledby="platePreviewTitle">
@@ -50,7 +49,7 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
         <button type="button" class="secondary" id="plateCancelRange" disabled>取消选区</button>
       </div>
       <form id="plateRegionForm">
-        <label>分区名称<input id="plateRegionName" maxlength="40" placeholder="例如 D2L、D2S 或 ABCA1" required></label>
+        <label>分区名称<input id="plateRegionName" maxlength="40"
         <button type="submit" id="plateSetRegion" disabled>设为命名分区</button>
         <button type="button" class="secondary" id="plateClearRegion" disabled>移除分区名称</button>
       </form>
