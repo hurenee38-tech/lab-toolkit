@@ -19,6 +19,8 @@
         right: byId('plateRight')
     };
     const grid = byId('plateGrid');
+    const rangeToggle = byId('plateRangeMode');
+    const rangeControls = byId('plateRangeControls');
     const groupList = byId('plateGroups');
     const note = byId('plateNote');
     const status = byId('plateStatus');
@@ -32,6 +34,9 @@
     let plateData = blankPlate();
     let activeGroup = null;
     let activeWell = null;
+    let range = null;
+    let awaitingCorner = false;
+    let drag = null;
     let nextGroupId = 1;
 
     function textColor(hex) {
@@ -66,7 +71,12 @@
             button.type = 'button';
             button.className = 'plate-well';
             button.textContent = id;
-            button.addEventListener('click', () => {
+            button.dataset.well = id;
+            button.addEventListener('click', event => {
+                if (!rangeControls.hidden) {
+                    if (event.detail === 0) selectCorner(id);
+                    return;
+                }
                 activeWell = id;
                 if (activeGroup) plateData[id].groupId = activeGroup;
                 updateWells();
@@ -126,7 +136,98 @@
         updateGroupSelection();
     }
 
+    function rectangle(start, end) {
+        const firstRow = Math.min(rows.indexOf(start[0]), rows.indexOf(end[0]));
+        const lastRow = Math.max(rows.indexOf(start[0]), rows.indexOf(end[0]));
+        const firstColumn = Math.min(Number(start.slice(1)), Number(end.slice(1)));
+        const lastColumn = Math.max(Number(start.slice(1)), Number(end.slice(1)));
+        const first = rows[firstRow] + firstColumn;
+        const last = rows[lastRow] + lastColumn;
+        const ids = rows.slice(firstRow, lastRow + 1)
+            .flatMap(row => columns.slice(firstColumn - 1, lastColumn).map(column => row + column));
+        return { start, first, last, ids };
+    }
+
+    function selectCorner(id) {
+        range = awaitingCorner ? rectangle(range.start, id) : rectangle(id, id);
+        awaitingCorner = !awaitingCorner;
+        updateWells();
+    }
+
+    function cancelRange() {
+        range = null;
+        awaitingCorner = false;
+        drag = null;
+        updateWells();
+    }
+
+    rangeToggle.addEventListener('click', () => {
+        const enabled = rangeControls.hidden;
+        rangeToggle.setAttribute('aria-pressed', String(enabled));
+        rangeControls.hidden = !enabled;
+        grid.classList.toggle('range-mode', enabled);
+        byId('plateSingleTools').hidden = enabled;
+        byId('plateSingleDetail').hidden = enabled;
+        cancelRange();
+    });
+
+    grid.addEventListener('pointerdown', event => {
+        const start = event.target.closest('[data-well]')?.dataset.well;
+        if (rangeControls.hidden || !start || !event.isPrimary || event.button !== 0) return;
+        grid.setPointerCapture(event.pointerId);
+        drag = { pointerId: event.pointerId, start, end: start, preview: null };
+    });
+
+    grid.addEventListener('pointermove', event => {
+        if (drag?.pointerId !== event.pointerId) return;
+        const end = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-well]')?.dataset.well;
+        if (!end || end === drag.end) return;
+        drag.end = end;
+        drag.preview = rectangle(drag.start, end);
+        updateWells();
+    });
+
+    grid.addEventListener('pointerup', event => {
+        if (drag?.pointerId !== event.pointerId) return;
+        const { start, preview } = drag;
+        drag = null;
+        if (!preview) {
+            selectCorner(start);
+            return;
+        }
+        range = preview;
+        awaitingCorner = false;
+        updateWells();
+    });
+
+    grid.addEventListener('lostpointercapture', event => {
+        if (drag?.pointerId !== event.pointerId) return;
+        drag = null;
+        updateWells();
+    });
+
+    byId('plateCancelRange').addEventListener('click', () => {
+        cancelRange();
+        rangeToggle.focus();
+    });
+
+    byId('plate').addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !rangeControls.hidden && (range || drag)) {
+            cancelRange();
+        }
+    });
+
+    byId('plateFillRange').addEventListener('click', () => fillWells(range.ids));
+    byId('plateClearRange').addEventListener('click', () => {
+        for (const id of range.ids) plateData[id].groupId = null;
+        updateWells();
+    });
+
     function updateActions() {
+        byId('plateFillRange').disabled = !activeGroup || !range || Boolean(drag);
+        byId('plateClearRange').disabled = !range || Boolean(drag) ||
+            !range.ids.some(id => plateData[id].groupId);
+        byId('plateCancelRange').disabled = !range && !drag?.preview;
         byId('plateFillRow').disabled = !activeGroup || !activeWell;
         byId('plateFillColumn').disabled = !activeGroup || !activeWell;
         byId('plateClearWell').disabled = !activeWell ||
@@ -135,6 +236,8 @@
     }
 
     function updateWells() {
+        const selection = drag?.preview || range;
+        const selectedIds = new Set(selection?.ids);
         let filled = 0;
         for (const [id, button] of wellButtons) {
             const well = plateData[id];
@@ -142,13 +245,23 @@
             if (group) filled++;
             button.style.setProperty('--well-fill', group?.color || empty);
             button.style.setProperty('--well-ink', textColor(group?.color));
-            button.setAttribute('aria-pressed', String(id === activeWell));
+            const pressed = rangeControls.hidden ? id === activeWell : selectedIds.has(id);
+            button.setAttribute('aria-pressed', String(pressed));
             const description = group?.name || '未分配';
             const label = well.note ? `${id} · ${description} · 有备注` : `${id} · ${description}`;
             button.setAttribute('aria-label', label);
             button.title = label;
         }
 
+        const rangeStatus = byId('plateRangeStatus');
+        if (!selection) {
+            rangeStatus.textContent = '尚未选中孔位。';
+        } else {
+            const coordinates = selection.first === selection.last
+                ? selection.first : `${selection.first}–${selection.last}`;
+            const nextStep = awaitingCorner && !drag?.preview ? '可再点击对角孔扩展选区。' : '';
+            rangeStatus.textContent = `已选 ${selection.ids.length} 孔（${coordinates}）。${nextStep}`;
+        }
         byId('plateCount').textContent = `已布孔 ${filled} / 96`;
         byId('plateWellTitle').textContent = activeWell ? `${activeWell} 孔位` : '孔位信息';
         byId('plateWellGroup').textContent = activeWell
@@ -166,6 +279,9 @@
         plateData = data.plateData;
         activeGroup = null;
         activeWell = null;
+        range = null;
+        awaitingCorner = false;
+        drag = null;
         byId('plateColor').value = palette[groups.size % palette.length];
         updateTitles();
         renderGroups();

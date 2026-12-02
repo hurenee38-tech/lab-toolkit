@@ -171,3 +171,29 @@
         justify-self: start;
     }
 }
+
+#plateRangeMode {
+    margin-bottom: 12px;
+}
+
+#plateRangeControls .toolbar {
+    margin-top: 8px;
+}
+
+#plateRangeControls p {
+    margin: 0 0 10px;
+}
+
+#plateRangeControls #plateRangeStatus {
+    margin-top: 10px;
+}
+
+#plate .plate-grid.range-mode .plate-well {
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+}
+
+#plate .plate-grid.range-mode .plate-well[aria-pressed="true"] {
+    box-shadow: 0 0 0 3px #67509a35;
+}

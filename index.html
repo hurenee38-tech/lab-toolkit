@@ -43,16 +43,26 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
       <h3 id="platePreviewTitle">96 孔板布孔图</h3>
       <span class="muted" id="plateCount"></span>
     </div>
+    <button type="button" class="secondary" id="plateRangeMode" aria-pressed="false" aria-controls="plateRangeControls">框选孔位</button>
+    <div id="plateRangeControls" hidden>
+      <p class="muted">拖过一块孔位，或依次点击两个对角孔。选好范围后，在上方选择条件组，再点击「填充所选孔」。</p>
+      <div class="toolbar">
+        <button type="button" id="plateFillRange" disabled>填充所选孔</button>
+        <button type="button" class="secondary" id="plateClearRange" disabled>清除所选分组</button>
+        <button type="button" class="secondary" id="plateCancelRange" disabled>取消选区</button>
+      </div>
+      <p class="muted" id="plateRangeStatus" role="status"></p>
+    </div>
     <div class="plate-scroll" tabindex="0" role="region" aria-label="96 孔板，可横向滚动">
       <div class="plate-grid" id="plateGrid" role="group" aria-label="A 至 H 行，1 至 12 列"></div>
     </div>
-    <div class="toolbar">
+    <div class="toolbar" id="plateSingleTools">
       <button type="button" class="secondary" id="plateFillRow" disabled>填充当前行</button>
       <button type="button" class="secondary" id="plateFillColumn" disabled>填充当前列</button>
       <button type="button" class="secondary" id="plateClearWell" disabled>清空当前孔</button>
       <button type="button" class="remove" id="plateClearAll" disabled>清空全板</button>
     </div>
-    <div class="plate-detail">
+    <div class="plate-detail" id="plateSingleDetail">
       <h3 id="plateWellTitle">孔位信息</h3>
       <p class="muted" id="plateWellGroup">请选择一个孔位。</p>
       <label id="plateNoteField" hidden>备注<textarea id="plateNote" rows="2" maxlength="500"></textarea></label>
