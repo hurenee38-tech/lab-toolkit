@@ -12,12 +12,11 @@
     const empty = '#fdfcff';
     const ink = '#302d40';
     const muted = '#615771';
+    const automaticOutline = '#9f93b2';
 
-    const settings = {
-        title: byId('plateTitle'),
-        left: byId('plateLeft'),
-        right: byId('plateRight')
-    };
+    const titleInput = byId('plateTitle');
+    const regionName = byId('plateRegionName');
+    const regionLegend = byId('plateRegionLegend');
     const grid = byId('plateGrid');
     const rangeToggle = byId('plateRangeMode');
     const rangeControls = byId('plateRangeControls');
@@ -26,9 +25,8 @@
     const status = byId('plateStatus');
     const fileInput = byId('plateFile');
     const wellButtons = new Map();
-    const regionLabels = {};
 
-    const blankWell = () => ({ groupId: null, note: '' });
+    const blankWell = () => ({ groupId: null, note: '', region: '' });
     const blankPlate = () => Object.fromEntries(wellIds.map(id => [id, blankWell()]));
     let groups = new Map();
     let plateData = blankPlate();
@@ -49,18 +47,13 @@
         return luminance > 0.179 ? '#191623' : '#fff';
     }
 
-    function appendLabel(value, className = '') {
+    function appendLabel(value) {
         const label = document.createElement('span');
-        label.className = className;
         label.textContent = value;
         label.setAttribute('aria-hidden', 'true');
         grid.append(label);
-        return label;
     }
 
-    const regionCorner = appendLabel('');
-    regionLabels.left = appendLabel('', 'plate-region');
-    regionLabels.right = appendLabel('', 'plate-region');
     appendLabel('');
     columns.forEach(column => appendLabel(column));
     for (const row of rows) {
@@ -82,26 +75,67 @@
                 updateWells();
             });
             wellButtons.set(id, button);
-            grid.append(button);
+            const cell = document.createElement('div');
+            cell.className = 'plate-cell';
+            cell.append(button);
+            grid.append(cell);
         }
     }
 
-    function readTitles() {
-        return {
-            title: settings.title.value.trim() || defaultTitle,
-            left: settings.left.value.trim(),
-            right: settings.right.value.trim()
-        };
+    function readTitle() {
+        return titleInput.value.trim() || defaultTitle;
     }
 
-    function updateTitles() {
-        const { title, left, right } = readTitles();
-        byId('platePreviewTitle').textContent = title;
-        regionCorner.hidden = !left && !right;
-        for (const [side, value] of Object.entries({ left, right })) {
-            regionLabels[side].textContent = value;
-            regionLabels[side].hidden = regionCorner.hidden;
-            regionLabels[side].style.visibility = value ? '' : 'hidden';
+    function updateTitle() {
+        byId('platePreviewTitle').textContent = readTitle();
+    }
+
+    function regionColor(name) {
+        let hue = 0;
+        for (const character of name) hue = (hue * 31 + character.codePointAt(0)) % 360;
+        return `hsl(${hue} 52% 38%)`;
+    }
+
+    function regionKey(well) {
+        if (well?.region) return `named:${well.region}`;
+        return well?.groupId ? `group:${well.groupId}` : null;
+    }
+
+    function regionEdges(id) {
+        const well = plateData[id];
+        const key = regionKey(well);
+        if (!key) return [];
+        const row = rows.indexOf(id[0]);
+        const column = Number(id.slice(1));
+        const neighbors = {
+            top: rows[row - 1] + String(column),
+            right: id[0] + (column + 1),
+            bottom: rows[row + 1] + String(column),
+            left: id[0] + (column - 1)
+        };
+        return Object.keys(neighbors).filter(side => regionKey(plateData[neighbors[side]]) !== key);
+    }
+
+    function namedRegions() {
+        const counts = new Map();
+        for (const { region } of Object.values(plateData)) {
+            if (region) counts.set(region, (counts.get(region) ?? 0) + 1);
+        }
+        return counts;
+    }
+
+    function updateRegionLegend() {
+        const regions = namedRegions();
+        regionLegend.replaceChildren();
+        regionLegend.hidden = !regions.size;
+        for (const [name, count] of regions) {
+            const item = document.createElement('li');
+            const swatch = document.createElement('span');
+            swatch.className = 'plate-region-swatch';
+            swatch.style.setProperty('--region-color', regionColor(name));
+            swatch.setAttribute('aria-hidden', 'true');
+            item.append(swatch, `${name} · ${count} 孔`);
+            regionLegend.append(item);
         }
     }
 
@@ -223,7 +257,24 @@
         updateWells();
     });
 
+    byId('plateRegionForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const name = regionName.value.trim();
+        if (!name || !range || drag) return;
+        for (const id of range.ids) plateData[id].region = name;
+        regionName.value = '';
+        updateWells();
+    });
+    regionName.addEventListener('input', updateActions);
+    byId('plateClearRegion').addEventListener('click', () => {
+        for (const id of range.ids) plateData[id].region = '';
+        updateWells();
+    });
+
     function updateActions() {
+        byId('plateSetRegion').disabled = !range || Boolean(drag) || !regionName.value.trim();
+        byId('plateClearRegion').disabled = !range || Boolean(drag) ||
+            !range.ids.some(id => plateData[id].region);
         byId('plateFillRange').disabled = !activeGroup || !range || Boolean(drag);
         byId('plateClearRange').disabled = !range || Boolean(drag) ||
             !range.ids.some(id => plateData[id].groupId);
@@ -231,8 +282,8 @@
         byId('plateFillRow').disabled = !activeGroup || !activeWell;
         byId('plateFillColumn').disabled = !activeGroup || !activeWell;
         byId('plateClearWell').disabled = !activeWell ||
-            (!plateData[activeWell].groupId && !plateData[activeWell].note);
-        byId('plateClearAll').disabled = !Object.values(plateData).some(well => well.groupId || well.note);
+            (!plateData[activeWell].groupId && !plateData[activeWell].note && !plateData[activeWell].region);
+        byId('plateClearAll').disabled = !Object.values(plateData).some(well => well.groupId || well.note || well.region);
     }
 
     function updateWells() {
@@ -247,7 +298,16 @@
             button.style.setProperty('--well-ink', textColor(group?.color));
             const pressed = rangeControls.hidden ? id === activeWell : selectedIds.has(id);
             button.setAttribute('aria-pressed', String(pressed));
-            const description = group?.name || '未分配';
+            const cell = button.parentElement;
+            const edges = regionEdges(id);
+            if (edges.length) {
+                cell.dataset.edges = edges.join(' ');
+                cell.style.setProperty('--region-color', well.region ? regionColor(well.region) : automaticOutline);
+                cell.style.setProperty('--region-style', well.region ? 'dashed' : 'solid');
+            } else {
+                delete cell.dataset.edges;
+            }
+            const description = [group?.name || '未分配', well.region].filter(Boolean).join(' · ');
             const label = well.note ? `${id} · ${description} · 有备注` : `${id} · ${description}`;
             button.setAttribute('aria-label', label);
             button.title = label;
@@ -265,16 +325,19 @@
         byId('plateCount').textContent = `已布孔 ${filled} / 96`;
         byId('plateWellTitle').textContent = activeWell ? `${activeWell} 孔位` : '孔位信息';
         byId('plateWellGroup').textContent = activeWell
-            ? `条件组：${groups.get(plateData[activeWell].groupId)?.name || '未分配'}`
+            ? `条件组：${groups.get(plateData[activeWell].groupId)?.name || '未分配'}` +
+                (plateData[activeWell].region ? ` · 分区：${plateData[activeWell].region}` : '')
             : '请选择一个孔位。';
         byId('plateNoteField').hidden = !activeWell;
         const selectedNote = activeWell ? plateData[activeWell].note : '';
         if (note.value !== selectedNote) note.value = selectedNote;
+        updateRegionLegend();
         updateActions();
     }
 
     function loadPlate(data) {
-        for (const [key, input] of Object.entries(settings)) input.value = data[key];
+        titleInput.value = data.title;
+        regionName.value = '';
         groups = new Map(data.groups.map(group => [group.id, group]));
         plateData = data.plateData;
         activeGroup = null;
@@ -283,12 +346,12 @@
         awaitingCorner = false;
         drag = null;
         byId('plateColor').value = palette[groups.size % palette.length];
-        updateTitles();
+        updateTitle();
         renderGroups();
         updateWells();
     }
 
-    Object.values(settings).forEach(input => input.addEventListener('input', updateTitles));
+    titleInput.addEventListener('input', updateTitle);
     note.addEventListener('input', () => {
         plateData[activeWell].note = note.value;
         updateWells();
@@ -351,15 +414,14 @@
         wellButtons.get(activeWell).focus();
     });
     byId('plateClearAll').addEventListener('click', () => {
-        if (!confirm('清空 96 个孔的分组与备注？实验标题和条件组列表会保留。')) return;
+        if (!confirm('清空 96 个孔的分组、命名分区与备注？实验标题和条件组列表会保留。')) return;
         plateData = blankPlate();
         updateWells();
     });
 
     function confirmReplace() {
-        const { title, left, right } = readTitles();
-        return (!groups.size && title === defaultTitle && !left && !right &&
-            !Object.values(plateData).some(well => well.groupId || well.note)) ||
+        return (!groups.size && readTitle() === defaultTitle &&
+            !Object.values(plateData).some(well => well.groupId || well.note || well.region)) ||
             confirm('替换当前板图和条件组？可以先导出 JSON 模板备份。');
     }
 
@@ -369,11 +431,12 @@
             'ISO only', 'Veh + DA', 'Sulp + DA', '0.5 μM', '5 μM', '10 μM', '50 μM', '500 μM'
         ].map((name, index) => ({ id: `example-${index}`, name, color: palette[index] }));
         const exampleWells = blankPlate();
-        for (const id of wellIds) exampleWells[id].groupId = exampleGroups[rows.indexOf(id[0])].id;
+        for (const id of wellIds) {
+            exampleWells[id].groupId = exampleGroups[rows.indexOf(id[0])].id;
+            exampleWells[id].region = Number(id.slice(1)) <= 6 ? 'D2L' : 'D2S';
+        }
         loadPlate({
             title: 'D2L / D2S 示例布孔图',
-            left: 'D2L',
-            right: 'D2S',
             groups: exampleGroups,
             plateData: exampleWells
         });
@@ -397,20 +460,30 @@
             return { id: group.id, name: group.name.trim().slice(0, 80), color: group.color };
         });
 
+        const readText = (value, length) => typeof value === 'string' ? value.trim().slice(0, length) : '';
         const importedWells = blankPlate();
         for (const [id, well] of Object.entries(data.plateData)) {
             if (!wellButtons.has(id) || !well || typeof well !== 'object' || Array.isArray(well) ||
                 (well.groupId != null && !ids.has(well.groupId)) ||
-                (well.note != null && typeof well.note !== 'string')) {
+                (well.note != null && typeof well.note !== 'string') ||
+                (well.region != null && typeof well.region !== 'string')) {
                 throw new Error('存在无效孔位或找不到对应的条件组。');
             }
-            importedWells[id] = { groupId: well.groupId ?? null, note: (well.note || '').slice(0, 500) };
+            importedWells[id] = {
+                groupId: well.groupId ?? null,
+                note: (well.note || '').slice(0, 500),
+                region: readText(well.region, 40)
+            };
         }
-        const readText = (value, length) => typeof value === 'string' ? value.trim().slice(0, length) : '';
+        // Older templates stored two optional half-plate headings instead of per-well regions.
+        if (typeof data.left === 'string' || typeof data.right === 'string') {
+            for (const id of wellIds) {
+                const legacyName = Number(id.slice(1)) <= 6 ? data.left : data.right;
+                importedWells[id].region ||= readText(legacyName, 40);
+            }
+        }
         return {
             title: readText(data.title, 100) || defaultTitle,
-            left: readText(data.left, 40),
-            right: readText(data.right, 40),
             groups: importedGroups,
             plateData: importedWells
         };
@@ -433,7 +506,7 @@
     });
 
     function downloadPlate(blob, extension) {
-        const filename = readTitles().title.replace(/[<>:"/\\|?*]/g, '_').slice(0, 80);
+        const filename = readTitle().replace(/[<>:"/\\|?*]/g, '_').slice(0, 80);
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
@@ -445,7 +518,7 @@
     }
 
     byId('plateExport').addEventListener('click', () => {
-        const template = { ...readTitles(), groups: [...groups.values()], plateData };
+        const template = { title: readTitle(), groups: [...groups.values()], plateData };
         downloadPlate(new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' }), 'json');
         status.textContent = '已生成 JSON 模板。';
     });
@@ -469,22 +542,25 @@
         const ctx = canvas.getContext('2d');
         const width = 1000;
         const font = 'system-ui, sans-serif';
-        const { title, left, right } = readTitles();
-        const hasRegions = Boolean(left || right);
+        const title = readTitle();
         const usedIds = new Set(Object.values(plateData).map(well => well.groupId));
         const usedGroups = [...groups.values()].filter(group => usedIds.has(group.id));
 
         ctx.font = `700 30px ${font}`;
         const titleLines = wrapText(ctx, title, width - 64);
-        ctx.font = `700 21px ${font}`;
-        const regionLines = [left, right].map(value => wrapText(ctx, value, 402));
-        const regionHeight = hasRegions ? Math.max(...regionLines.map(lines => lines.length)) * 25 + 14 : 0;
         const boardY = 36 + titleLines.length * 38;
-        const labelY = boardY + regionHeight + 26;
+        const labelY = boardY + 26;
         const boardBottom = labelY + 8 * 62 + 40;
 
         ctx.font = `500 19px ${font}`;
         const legend = usedGroups.map(group => ({ ...group, lines: wrapText(ctx, group.name, 270) }));
+        for (const [name, count] of namedRegions()) {
+            legend.push({
+                region: true,
+                color: regionColor(name),
+                lines: wrapText(ctx, `${name} · ${count} 孔`, 270)
+            });
+        }
         const legendRows = [];
         for (let index = 0; index < legend.length; index += 3) {
             const items = legend.slice(index, index + 3);
@@ -511,17 +587,6 @@
         ctx.stroke();
 
         ctx.textAlign = 'center';
-        if (hasRegions) {
-            ctx.fillStyle = muted;
-            ctx.font = `700 21px ${font}`;
-            regionLines.forEach((lines, side) => {
-                lines.forEach((value, index) => ctx.fillText(value, 312 + side * 432, boardY + 23 + index * 25));
-            });
-            ctx.beginPath();
-            ctx.moveTo(528, labelY - 16);
-            ctx.lineTo(528, boardBottom - 16);
-            ctx.stroke();
-        }
         ctx.fillStyle = muted;
         ctx.font = `700 18px ${font}`;
         columns.forEach((column, index) => ctx.fillText(column, 132 + index * 72, labelY));
@@ -530,7 +595,25 @@
         for (const id of wellIds) {
             const x = 132 + (Number(id.slice(1)) - 1) * 72;
             const y = labelY + (rows.indexOf(id[0]) + 1) * 62;
-            const color = groups.get(plateData[id].groupId)?.color;
+            const { groupId, region } = plateData[id];
+            const color = groups.get(groupId)?.color;
+            const segments = {
+                top: [x - 35, y - 30, x + 35, y - 30],
+                right: [x + 35, y - 30, x + 35, y + 30],
+                bottom: [x - 35, y + 30, x + 35, y + 30],
+                left: [x - 35, y - 30, x - 35, y + 30]
+            };
+            ctx.strokeStyle = region ? regionColor(region) : automaticOutline;
+            ctx.setLineDash(region ? [4, 3] : []);
+            ctx.beginPath();
+            for (const side of regionEdges(id)) {
+                const [x1, y1, x2, y2] = segments[side];
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.strokeStyle = line;
             ctx.beginPath();
             ctx.arc(x, y, 25, 0, 2 * Math.PI);
             ctx.fillStyle = color || empty;
@@ -545,17 +628,25 @@
             let y = boardBottom + 30;
             ctx.font = `700 21px ${font}`;
             ctx.fillStyle = ink;
-            ctx.fillText('条件组图例', 32, y);
+            ctx.fillText(namedRegions().size ? '条件组与分区图例' : '条件组图例', 32, y);
             y += 32;
             ctx.font = `500 19px ${font}`;
             for (const row of legendRows) {
                 row.items.forEach((item, index) => {
                     const x = 42 + index * 312;
-                    ctx.beginPath();
-                    ctx.arc(x, y, 8, 0, 2 * Math.PI);
-                    ctx.fillStyle = item.color;
-                    ctx.fill();
-                    ctx.stroke();
+                    if (item.region) {
+                        ctx.strokeStyle = item.color;
+                        ctx.setLineDash([4, 2]);
+                        ctx.strokeRect(x - 8, y - 6, 16, 12);
+                        ctx.setLineDash([]);
+                        ctx.strokeStyle = line;
+                    } else {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 8, 0, 2 * Math.PI);
+                        ctx.fillStyle = item.color;
+                        ctx.fill();
+                        ctx.stroke();
+                    }
                     ctx.fillStyle = ink;
                     item.lines.forEach((value, lineIndex) => ctx.fillText(value, x + 18, y + lineIndex * 24));
                 });
@@ -576,7 +667,7 @@
         }
     });
 
-    updateTitles();
+    updateTitle();
     renderGroups();
     updateWells();
 })();

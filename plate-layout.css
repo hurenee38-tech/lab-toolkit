@@ -91,7 +91,8 @@
 .plate-grid {
     display: grid;
     grid-template-columns: 24px repeat(12, minmax(0, 1fr));
-    gap: clamp(5px, 1vw, 9px);
+    --plate-gap: clamp(5px, 1vw, 9px);
+    gap: var(--plate-gap);
     align-items: center;
     min-width: 550px;
     padding: 12px;
@@ -101,13 +102,23 @@
     text-align: center;
 }
 
-.plate-region {
-    grid-column: span 6;
-    background: #e6e0f1;
-    border-radius: 8px;
-    padding: 4px;
-    overflow-wrap: anywhere;
+.plate-cell {
+    position: relative;
+    min-width: 0;
 }
+
+.plate-cell[data-edges]::before {
+    content: "";
+    position: absolute;
+    inset: calc(1px - var(--plate-gap) / 2);
+    border: 0 var(--region-style) var(--region-color);
+    pointer-events: none;
+}
+
+.plate-cell[data-edges~="top"]::before { border-top-width: 1px; }
+.plate-cell[data-edges~="right"]::before { border-right-width: 1px; }
+.plate-cell[data-edges~="bottom"]::before { border-bottom-width: 1px; }
+.plate-cell[data-edges~="left"]::before { border-left-width: 1px; }
 
 #plate .plate-well {
     width: 100%;
@@ -196,4 +207,45 @@
 
 #plate .plate-grid.range-mode .plate-well[aria-pressed="true"] {
     box-shadow: 0 0 0 3px #67509a35;
+}
+
+.plate-region-help {
+    margin-top: 0;
+}
+
+#plateRegionForm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: end;
+    margin: 12px 0;
+}
+
+#plateRegionForm label {
+    flex: 1 1 190px;
+}
+
+#plateRegionLegend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+}
+
+#plateRegionLegend li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.plate-region-swatch {
+    flex: 0 0 16px;
+    height: 12px;
+    border: 1px dashed var(--region-color);
+    border-radius: 3px;
 }

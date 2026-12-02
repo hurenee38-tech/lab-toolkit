@@ -10,8 +10,6 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
   <div class="panel plate-settings">
     <div class="fields">
       <label>实验标题<input id="plateTitle" value="96 孔板布孔图" maxlength="100"></label>
-      <label>左半区标题（选填）<input id="plateLeft" maxlength="40" placeholder="例如 D2L"></label>
-      <label>右半区标题（选填）<input id="plateRight" maxlength="40" placeholder="例如 D2S"></label>
     </div>
     <div class="toolbar">
       <button type="button" class="secondary" id="plateExample">载入 D2L / D2S 示例</button>
@@ -51,11 +49,18 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
         <button type="button" class="secondary" id="plateClearRange" disabled>清除所选分组</button>
         <button type="button" class="secondary" id="plateCancelRange" disabled>取消选区</button>
       </div>
+      <form id="plateRegionForm">
+        <label>分区名称<input id="plateRegionName" maxlength="40" placeholder="例如 D2L、D2S 或 ABCA1" required></label>
+        <button type="submit" id="plateSetRegion" disabled>设为命名分区</button>
+        <button type="button" class="secondary" id="plateClearRegion" disabled>移除分区名称</button>
+      </form>
       <p class="muted" id="plateRangeStatus" role="status"></p>
     </div>
+    <p class="muted plate-region-help">相邻的同条件孔会自动合并成区。使用「框选孔位」可为任意范围命名。</p>
     <div class="plate-scroll" tabindex="0" role="region" aria-label="96 孔板，可横向滚动">
       <div class="plate-grid" id="plateGrid" role="group" aria-label="A 至 H 行，1 至 12 列"></div>
     </div>
+    <ul id="plateRegionLegend" aria-label="命名分区图例" hidden></ul>
     <div class="toolbar" id="plateSingleTools">
       <button type="button" class="secondary" id="plateFillRow" disabled>填充当前行</button>
       <button type="button" class="secondary" id="plateFillColumn" disabled>填充当前列</button>
