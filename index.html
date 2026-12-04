@@ -20,8 +20,14 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
     <div id="behaviorMapping" hidden>
       <label id="behaviorNorOptions" hidden>NOR 计算方式
         <select id="behaviorNorMode">
-          <option value="preference">① 新物体偏好 (%)</option>
+          <option value="preference">① NOR 指数</option>
           <option value="paired">② 各组新旧物体探索时间 · 双因素重复测量</option>
+        </select>
+      </label>
+      <label id="behaviorNorFormulaOptions" hidden>指数公式
+        <select id="behaviorNorFormula">
+          <option value="preference">偏好百分比 · 新 ÷（新 + 旧）× 100</option>
+          <option value="index">差值辨别指数 ·（新 − 旧）÷（新 + 旧）</option>
         </select>
       </label>
       <h3>核对列名</h3>

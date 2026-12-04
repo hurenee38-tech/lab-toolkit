@@ -27,7 +27,7 @@
         ['familiar', '旧物体探索时间 (s)', ['Familiar object : time (s)', 'Familiar : time (s)', 'Familiar object exploration time (s)', 'Familiar time (s)', '旧物体探索时间'], true]
       ],
       metrics: [
-        ['preference', '新物体偏好 (%)'], ['index', '辨别指数（新 − 旧）/（新 + 旧）'],
+        ['preference', '新物体偏好 (%) · 新/（新+旧）×100'], ['index', '差值辨别指数 ·（新−旧）/（新+旧）'],
         ['total', '总探索时间 (s)'], ['novel', '新物体探索时间 (s)'], ['familiar', '旧物体探索时间 (s)']
       ]
     },
@@ -60,6 +60,7 @@
   const prism = find('#behaviorPrism');
   const norMode = find('#behaviorNorMode');
   const norOptions = find('#behaviorNorOptions');
+  const norFormula = find('#behaviorNorFormula');
   const norGroups = find('#behaviorNorGroups');
   const norGroup1 = find('#behaviorNorGroup1');
   const norGroup2 = find('#behaviorNorGroup2');
@@ -244,9 +245,11 @@
   function synchronizeNorChoices() {
     const paired = mode === 'nor' && norMode.value === 'paired';
     norOptions.hidden = mode !== 'nor';
+    norFormula.parentElement.hidden = mode !== 'nor' || paired;
     if (mode === 'nor') {
       find('#behaviorHint').textContent = formats.nor.hint + (paired ?
-        ' 使用每只鼠配对的新、旧物体探索秒数。' : ' 新物体偏好 (%) = 新物体时间 ÷（新物体时间 + 旧物体时间）× 100。');
+        ' 使用每只鼠配对的新、旧物体探索秒数。' :
+        ' 选择主指标。百分比公式用新物体时间除以新旧物体时间之和，再乘以 100。');
     }
     norGroups.hidden = !paired || !input;
     if (norGroups.hidden) return;
@@ -383,11 +386,16 @@
   }
 
   const isPairedNor = () => mode === 'nor' && norMode.value === 'paired';
-  const columnsForOutput = () => [
-    ...resultsHead.slice(0, -1), ...formats[mode].metrics.filter(([key]) => (output.some(row => row[key] != null) || key === (mode === 'nor' ? 'preference' : 'index')) &&
-      (!isPairedNor() || !['index', 'preference'].includes(key))),
-    resultsHead.at(-1)
-  ];
+  function columnsForOutput() {
+    const paired = isPairedNor();
+    const selected = mode === 'nor' ? norFormula.value : 'index';
+    const metrics = formats[mode].metrics.filter(([key]) =>
+      (output.some(row => row[key] != null) || key === selected) &&
+      (!paired || !['index', 'preference'].includes(key)));
+    const primary = metrics.findIndex(([key]) => key === selected);
+    if (primary > 0) metrics.unshift(...metrics.splice(primary, 1));
+    return [...resultsHead.slice(0, -1), ...metrics, resultsHead.at(-1)];
+  }
 
   const display = value => typeof value === 'number' ? String(Number(value.toPrecision(7))) : value ?? '—';
   function showResults() {
@@ -502,7 +510,7 @@
     showResults();
   });
 
-  [norMode, norGroup1, norGroup2, norStage].forEach(control => control.addEventListener('change', () => {
+  [norMode, norFormula, norGroup1, norGroup2, norStage].forEach(control => control.addEventListener('change', () => {
     resultPanel.hidden = true;
     status.textContent = '';
     if (control === norMode) synchronizeNorChoices();
