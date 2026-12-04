@@ -99,23 +99,185 @@ function render(){$('SrcCustom').hidden=$('Src').value!=='custom';$('DstCustom')
 $('Cell').onchange=()=>choose($('Cell').value);$('Add').onclick=()=>{const name=$('New').value.trim(),raw=$('NewDt').value.trim(),dt=raw===''?null:Number(raw);if(!name||profiles.some(p=>p.name.toLowerCase()===name.toLowerCase())||(dt!==null&&(!Number.isFinite(dt)||dt<=0))){$('Notice').textContent='请输入不重复的名称及有效倍增时间（可留空）。';return}profiles.push({name,dt,source:95});choose(name);$('New').value='';$('NewDt').value='';persist('已添加 '+name)};$('Delete').onclick=()=>{if(profiles.length<=1||!confirm('删除当前细胞系 '+cell+' 的本地设置？'))return;profiles=profiles.filter(p=>p.name!==cell);choose(profiles[0].name);persist('已删除细胞系设置。')};$('Save').onclick=()=>{const d=num('Dt');if(!Number.isFinite(d)||d<=0){$('Notice').textContent='请填写有效倍增时间。';return}profile().dt=d;persist('已保存 '+cell+' 倍增时间：'+d+' h。')};$('Reset').onclick=defaults;$('Apply').onclick=()=>{const n1=num('N1'),n2=num('N2'),t=num('Interval'),d=t*Math.LN2/Math.log(n2/n1);if(![n1,n2,t,d].every(Number.isFinite)||n1<=0||n2<=n1||t<=0||d<=0){$('Measured').textContent='请检查数值：N₂ 必须大于 N₁。';return}$('Measured').textContent='倍增时间：'+d.toFixed(2)+' h';$('Dt').value=String(Number(d.toPrecision(10)));render()};document.querySelectorAll('#seeding input,#seeding select').forEach(e=>{e.addEventListener('input',render);e.addEventListener('change',render)});refresh();defaults();
 })();
 </script><script>
-// Native application modules: isolated DOM and styles, no external frames or requests.
+// Native application modules: isolated DOM and styles, no external frames.
 (()=>{
 const baseCSS=`:host{display:block;color:#173331;font:inherit}*{box-sizing:border-box}[hidden]{display:none!important}.panel{background:white;border:1px solid #d6e3df;border-radius:18px;padding:18px;margin:12px 0}h3{margin:0 0 8px;font-size:18px}p{margin:8px 0}.muted,.hint{font-size:12px;color:#526b66;line-height:1.65}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}label{display:block;font-size:13px;color:#42615c;font-weight:600}input,select{display:block;min-width:0;width:100%;border:1px solid #bdceca;border-radius:9px;padding:10px 9px;margin-top:5px;color:#173331;background:#fcfefd;font:inherit;font-size:16px}button{font:inherit;font-size:14px;border:0;border-radius:10px;padding:10px 13px;background:#246d61;color:white;cursor:pointer}button.secondary{background:#e3efeb;color:#22584f}button.danger{background:#f9e7e5;color:#9a3027}button:disabled{opacity:.5;cursor:not-allowed}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.error{color:#a13e30;background:#fff1ee;border-radius:10px;padding:12px}.inputrow{display:flex;gap:6px}.inputrow select{width:86px;flex:none}.inputrow input{flex:1}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{background:#edf6f2;padding:12px;border-radius:10px;overflow-wrap:anywhere}.metric .value{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.recipe{white-space:pre-line;background:#f2f6f5;padding:12px;border-radius:10px;margin:12px 0;font-size:14px}.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tabs button{padding:10px 5px;background:#e3efeb;color:#22584f}.tabs button[aria-selected=true]{background:#246d61;color:#fff}details{font-size:13px;color:#526b66;margin:15px 0}summary{cursor:pointer;font-weight:600}@media(max-width:520px){.tabs{grid-template-columns:repeat(2,1fr)}.panel{padding:13px}.fields{gap:10px}.inputrow select{width:68px;padding:8px 3px}.metric .value{font-size:19px}}`;
 const mount=(id,html,css='')=>{const root=document.getElementById(id).attachShadow({mode:'open'});root.innerHTML='<style>'+baseCSS+css+'</style>'+html;return root};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const download=(blob,name)=>{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)};
+function mountCompoundLookup(root, onSelect, onEdit){
+  const query=root.querySelector('#compoundQuery');
+  const status=root.querySelector('#compoundStatus');
+  const results=root.querySelector('#compoundResults');
+  const selection=root.querySelector('#compoundSelection');
+  const endpoint='https://pubchem.ncbi.nlm.nih.gov/rest';
+  const aliases={
+    '依托咪酯':'Etomidate', '多巴胺':'Dopamine', '腺苷':'Adenosine',
+    '乙酰胆碱':'Acetylcholine', '异丙肾上腺素':'Isoproterenol',
+    '氟马西尼':'Flumazenil', '舒必利':'Sulpiride', '阿立哌唑':'Aripiprazole',
+    '丙泊酚':'Propofol'
+  };
+  let timer, request;
+  let selected=null;
+  const button=(label, action)=>{
+    const item=document.createElement('button');
+    item.type='button';
+    item.className='secondary';
+    item.textContent=label;
+    item.addEventListener('click',action);
+    return item;
+  };
+  function clearSelection(){
+    if(!selected)return false;
+    selected=null;
+    selection.textContent='';
+    selection.hidden=true;
+    return true;
+  }
+  function cancel(){
+    clearTimeout(timer);
+    request?.abort();
+    request=null;
+    results.replaceChildren();
+    status.textContent='';
+  }
+  async function load(path, onResult){
+    cancel();
+    const controller=new AbortController();
+    request=controller;
+    const timeout=setTimeout(()=>controller.abort(),8000);
+    status.textContent='正在查询 PubChem…';
+    try{
+      const response=await fetch(endpoint+path,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+      const data=response.status===404?null:await readResponse(response);
+      if(request===controller)onResult(data);
+    }catch{
+      if(request===controller)status.textContent='暂时无法连接 PubChem，请稍后重试或手动填写分子量。';
+    }finally{
+      clearTimeout(timeout);
+      if(request===controller)request=null;
+    }
+  }
+  async function readResponse(response){
+    if(!response.ok)throw Error('PubChem request failed');
+    return response.json();
+  }
+  function lookupName(name, focusResult=false){
+    const path='/pug/compound/name/'+encodeURIComponent(name)+'/property/MolecularWeight,MolecularFormula,Title/JSON?name_type=complete';
+    return load(path,data=>{
+      const compounds=(data?.PropertyTable?.Properties??[]).filter(item=>
+        Number(item.MolecularWeight)>0 && Number.isFinite(Number(item.MolecularWeight)) && item.MolecularFormula);
+      if(!compounds.length){
+        status.textContent='未找到该化学形式的分子量。请尝试完整英文名、CAS 号或手动填写。';
+        return;
+      }
+      status.textContent='核对化学形式后，点击结果填入。';
+      results.replaceChildren(...compounds.slice(0,8).map(compound=>{
+        const title=compound.Title||name;
+        const weight=compound.MolecularWeight;
+        return button(title+' · '+compound.MolecularFormula+' · '+weight+' g/mol',()=>{
+          selected=compound;
+          selection.textContent=title+' · '+compound.MolecularFormula+' · '+weight+' g/mol（PubChem CID '+compound.CID+'）';
+          selection.hidden=false;
+          query.value=title;
+          cancel();
+          status.textContent='已填入分子量。';
+          onSelect(weight);
+          root.querySelector('#mw').focus();
+        });
+      }));
+      if(focusResult)results.firstElementChild.focus();
+    });
+  }
+  function search(){
+    let term=query.value.trim();
+    if(term.length<2)return;
+    if(/^\d{2,7}-\d{2}-\d$/.test(term))return lookupName(term);
+    for(const [chinese,english] of Object.entries(aliases))term=term.replace(chinese,english);
+    term=term.replace(/^(盐酸|氢溴酸)([a-z ]+)$/i,(_,salt,name)=>
+      name+(salt==='盐酸'?' hydrochloride':' hydrobromide'));
+    term=term.replace(/盐酸盐/g,' hydrochloride').replace(/氢溴酸盐/g,' hydrobromide')
+      .replace(/氯化(Acetylcholine)/i,'$1 chloride').replace(/氯化物/g,' chloride');
+    term=term.replace(/\s+/g,' ').trim();
+    return load('/autocomplete/compound/'+encodeURIComponent(term)+'/json?limit=8',data=>{
+      const names=data?.dictionary_terms?.compound??[];
+      if(!names.length)return lookupName(term);
+      status.textContent='选择与试剂标签一致的名称。';
+      results.replaceChildren(...names.map(name=>button(name,()=>lookupName(name,true))));
+    });
+  }
+  query.addEventListener('input',event=>{
+    cancel();
+    if(clearSelection())onEdit();
+    if(event.isComposing || query.value.trim().length<2)return;
+    timer=setTimeout(search,400);
+  });
+  query.addEventListener('compositionend',()=>{
+    clearTimeout(timer);
+    if(query.value.trim().length>=2)timer=setTimeout(search,400);
+  });
+  query.addEventListener('keydown',event=>{
+    if(event.key==='Escape')cancel();
+    if(event.key==='Enter' && !event.isComposing){
+      event.preventDefault();
+      cancel();
+      search();
+    }
+  });
+  return {cancel,clearSelection};
+}
+
 function initReagent(){
-const root=mount('reagentNative',`<p class="muted">粉末配母液 · 定量称重 · 母液稀释 · 孔板加药</p><nav class="tabs" aria-label="计算类型"><button data-mode="powder" aria-selected="true">粉末 → 母液</button><button data-mode="mass" aria-selected="false">浓度 → 称重</button><button data-mode="dilute" aria-selected="false">母液 → 工作液</button><button data-mode="plate" aria-selected="false">2× / 10× 加药</button></nav><div class="panel" id="panel"></div><details><summary>计算说明与实验注意事项</summary><p>分子量使用试剂实际化学形式（游离碱、盐、含水物等）的 CoA 数值。默认有效质量含量 100%。粉末配液为目标终体积，必要时定容。稀释使用 C₁V₁=C₂V₂，假定体积可加和；DMSO 只计母液贡献。孔板模式假定原液不含待测药物。2× 对应等体积混合，10× 对应加药体积为终体积的 1/10。计算不判断溶解度、稳定性、细胞耐受性或移液器量程。</p></details><p class="hint">本地计算 · 无需联网 · 不上传实验数据</p>`);
+const root=mount('reagentNative',`<p class="muted">粉末配母液 · 定量称重 · 母液稀释 · 孔板加药</p><nav class="tabs" aria-label="计算类型"><button data-mode="powder" aria-selected="true">粉末 → 母液</button><button data-mode="mass" aria-selected="false">浓度 → 称重</button><button data-mode="dilute" aria-selected="false">母液 → 工作液</button><button data-mode="plate" aria-selected="false">2× / 10× 加药</button></nav><div class="panel" id="panel">
+<h3 id="reagentTitle"></h3><p id="reagentDescription" class="muted"></p>
+<div id="compoundLookup" class="compound-lookup">
+<label for="compoundQuery">搜索试剂分子量</label>
+<input id="compoundQuery" type="search" maxlength="100" placeholder="输入英文药名或 CAS 号" autocomplete="off" spellcheck="false" aria-describedby="compoundHint">
+<p id="compoundHint" class="hint">支持部分常用中文药名。请按瓶签或 CoA 核对盐型及水合形式。</p>
+<p id="compoundStatus" class="hint" role="status"></p>
+<div id="compoundResults" class="compound-results"></div>
+<p id="compoundSelection" class="hint compound-selection" hidden></p>
+</div>
+<div id="reagentFields"></div>
+</div><details><summary>计算说明与实验注意事项</summary><p>分子量使用试剂实际化学形式（游离碱、盐、含水物等）的 CoA 数值。默认有效质量含量 100%。粉末配液为目标终体积，必要时定容。稀释使用 C₁V₁=C₂V₂，假定体积可加和；DMSO 只计母液贡献。孔板模式假定原液不含待测药物。2× 对应等体积混合，10× 对应加药体积为终体积的 1/10。计算不判断溶解度、稳定性、细胞耐受性或移液器量程。</p></details><p class="hint">计算在本地完成，试剂搜索通过 PubChem 联网查询。</p>`,`
+.compound-lookup{margin:14px 0 16px;padding:12px;background:#f3f7f5;border-radius:12px}
+.compound-results{display:grid;gap:5px}
+.compound-results button{text-align:left;overflow-wrap:anywhere}
+.compound-selection{margin-bottom:0;font-weight:600;overflow-wrap:anywhere}
+#compoundStatus:empty{display:none}
+.compound-lookup :focus-visible{outline:2px solid #43867c;outline-offset:2px}
+`);
 const $=id=>root.getElementById(id);
 const U={conc:{'nM':1e-6,'μM':1e-3,'mM':1,'M':1000},vol:{'μL':.001,'mL':1,'L':1000},mass:{'μg':.001,'mg':1,'g':1000}};
-const modes={powder:{title:'已知粉末质量，计算母液终体积',desc:'例如：1 mg 粉末配成 2 mM DMSO 母液。',fields:[['mw','分子量 (g/mol)',244.29],['mass','粉末质量',1,'mass','mg'],['target','目标母液浓度',2,'conc','mM'],['purity','有效质量含量 (%)',100],['solvent','溶剂名称','DMSO','text']]},mass:{title:'已知目标浓度和体积，计算称量质量',desc:'例如：配制 10 mL、100 mM 的试剂溶液。',fields:[['mw','分子量 (g/mol)',244.29],['target','目标浓度',100,'conc','mM'],['volume','目标终体积',10,'vol','mL'],['purity','有效质量含量 (%)',100],['solvent','溶剂名称','DMSO','text']]},dilute:{title:'由母液配制工作液',desc:'例如：41 mM 母液配制 5 mL、100 μM 工作液。',fields:[['stock','母液浓度',41,'conc','mM'],['target','目标工作液浓度',100,'conc','μM'],['volume','工作液终体积',5,'vol','mL'],['dmso','母液 DMSO 含量 (%)',100],['solvent','稀释液名称','BRET Buffer','text']]},plate:{title:'孔板加药液与批量配制',desc:'按加药前或加药后体积计算。',fields:[['stock','母液浓度',2,'conc','mM'],['final','孔内目标终浓度',1,'conc','μM'],['fold','工作液倍数',10,'fold'],['basis','孔内体积定义','before','basis'],['well','孔内体积',90,'vol','μL'],['wells','加药孔数',96],['excess','配液余量 (%)',10],['dmso','母液 DMSO 含量 (%)',100],['solvent','稀释液名称','HBSS / Buffer','text']]}};
+const modes={powder:{title:'已知粉末质量，计算母液终体积',desc:'例如：1 mg 粉末配成 2 mM DMSO 母液。',fields:[['mw','分子量 (g/mol)',''],['mass','粉末质量',1,'mass','mg'],['target','目标母液浓度',2,'conc','mM'],['purity','有效质量含量 (%)',100],['solvent','溶剂名称','DMSO','text']]},mass:{title:'已知目标浓度和体积，计算称量质量',desc:'例如：配制 10 mL、100 mM 的试剂溶液。',fields:[['mw','分子量 (g/mol)',244.29],['target','目标浓度',100,'conc','mM'],['volume','目标终体积',10,'vol','mL'],['purity','有效质量含量 (%)',100],['solvent','溶剂名称','DMSO','text']]},dilute:{title:'由母液配制工作液',desc:'例如：41 mM 母液配制 5 mL、100 μM 工作液。',fields:[['stock','母液浓度',41,'conc','mM'],['target','目标工作液浓度',100,'conc','μM'],['volume','工作液终体积',5,'vol','mL'],['dmso','母液 DMSO 含量 (%)',100],['solvent','稀释液名称','BRET Buffer','text']]},plate:{title:'孔板加药液与批量配制',desc:'按加药前或加药后体积计算。',fields:[['stock','母液浓度',2,'conc','mM'],['final','孔内目标终浓度',1,'conc','μM'],['fold','工作液倍数',10,'fold'],['basis','孔内体积定义','before','basis'],['well','孔内体积',90,'vol','μL'],['wells','加药孔数',96],['excess','配液余量 (%)',10],['dmso','母液 DMSO 含量 (%)',100],['solvent','稀释液名称','HBSS / Buffer','text']]}};
 let active='powder',saved={},copyText='';
+const compoundLookup=mountCompoundLookup(root,weight=>{
+  $('mw').value=weight;
+  calculate();
+},()=>{
+  $('mw').value='';
+  calculate();
+});
 const fmt=n=>Number.isFinite(n)?(Math.abs(n)>0&&(Math.abs(n)<.0001||Math.abs(n)>=1e7)?n.toExponential(3):String(Number(n.toPrecision(6)))):'—';
 const volUL=n=>(n*1000).toFixed(2)+' μL',vol=n=>n>=1000?fmt(n/1000)+' L':n>=1?fmt(n)+' mL':fmt(n*1000)+' μL',mass=n=>n>=1000?fmt(n/1000)+' g':n>=1?fmt(n)+' mg':fmt(n*1000)+' μg',conc=n=>n>=1000?fmt(n/1000)+' M':n>=1?fmt(n)+' mM':n>=.001?fmt(n*1000)+' μM':fmt(n*1e6)+' nM';
-function render(){let m=modes[active],state=saved[active]||{};$('panel').innerHTML=`<h3>${m.title}</h3><p class="muted">${m.desc}</p><div class="fields">${m.fields.map(([id,label,def,type,unit])=>{let v=state[id]??def,u=state[id+'Unit']??unit;let ctl;if(type==='fold')ctl=`<select id="${id}">${[2,5,10,20,50,100].map(x=>`<option value="${x}" ${Number(v)===x?'selected':''}>${x}×</option>`).join('')}</select>`;else if(type==='basis')ctl=`<select id="${id}"><option value="before" ${v==='before'?'selected':''}>加药前体积</option><option value="after" ${v==='after'?'selected':''}>加药后终体积</option></select>`;else if(type==='text')ctl=`<input id="${id}" value="${esc(v)}" maxlength="60">`;else ctl=`<div class="inputrow"><input id="${id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(v)}">${unit?`<select id="${id}Unit" aria-label="${label}单位">${Object.keys(U[type]).map(x=>`<option value="${x}" ${u===x?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`;return `<div class="${id==='solvent'?'wide':''}"><label for="${id}">${label}</label>${ctl}</div>`}).join('')}</div><div class="toolbar"><button id="copy" class="secondary">复制配方</button></div><div id="output" aria-live="polite"></div>`;$('panel').querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',calculate);x.addEventListener('change',calculate)});$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(copyText);$('copy').textContent='已复制'}catch(e){window.prompt('请复制以下配方',copyText)}};calculate()}
+function render(){let m=modes[active],state=saved[active]||{};
+$('reagentTitle').textContent=m.title;
+$('reagentDescription').textContent=m.desc;
+$('compoundLookup').hidden=active!=='powder';
+if(active!=='powder')compoundLookup.cancel();
+$('reagentFields').innerHTML=`<div class="fields">${m.fields.map(([id,label,def,type,unit])=>{let v=state[id]??def,u=state[id+'Unit']??unit;let ctl;if(type==='fold')ctl=`<select id="${id}">${[2,5,10,20,50,100].map(x=>`<option value="${x}" ${Number(v)===x?'selected':''}>${x}×</option>`).join('')}</select>`;else if(type==='basis')ctl=`<select id="${id}"><option value="before" ${v==='before'?'selected':''}>加药前体积</option><option value="after" ${v==='after'?'selected':''}>加药后终体积</option></select>`;else if(type==='text')ctl=`<input id="${id}" value="${esc(v)}" maxlength="60">`;else ctl=`<div class="inputrow"><input id="${id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(v)}">${unit?`<select id="${id}Unit" aria-label="${label}单位">${Object.keys(U[type]).map(x=>`<option value="${x}" ${u===x?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`;return `<div class="${id==='solvent'?'wide':''}"><label for="${id}">${label}</label>${ctl}</div>`}).join('')}</div><div class="toolbar"><button id="copy" class="secondary">复制配方</button></div><div id="output" aria-live="polite"></div>`;$('reagentFields').querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',calculate);x.addEventListener('change',calculate)});
+if(active==='powder')$('mw').addEventListener('input',()=>{if(compoundLookup.clearSelection())compoundLookup.cancel()});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(copyText);$('copy').textContent='已复制'}catch(e){window.prompt('请复制以下配方',copyText)}};calculate()}
 function pos(v,name){if(!Number.isFinite(v)||v<=0)throw Error(name+'必须大于 0。');return v}function percent(v,name,positive=false){if(!Number.isFinite(v)||v<0||v>100||(positive&&v===0))throw Error(name+'必须在有效百分比范围内。');return v/100}
-function calculate(){let m=modes[active],state={};m.fields.forEach(([id,label,def,type,unit])=>{state[id]=$(id).value;if(unit)state[id+'Unit']=$(id+'Unit').value});saved[active]=state;const num=id=>state[id]===''?NaN:Number(state[id]);const get=(id,type)=>pos(num(id),m.fields.find(x=>x[0]===id)[1])*U[type][state[id+'Unit']];let metrics=[],recipe='',formula='',warn=[];let solvent=(state.solvent||'溶剂').trim()||'溶剂';const add=(name,value,detail='')=>metrics.push({name,value,detail});try{
+function calculate(){let m=modes[active],state={};m.fields.forEach(([id,label,def,type,unit])=>{state[id]=$(id).value;if(unit)state[id+'Unit']=$(id+'Unit').value});saved[active]=state;
+if(active==='powder'&&state.mw===''){
+  $('output').innerHTML='<p class="hint">搜索试剂或手动填写分子量，即可计算母液终体积。</p>';
+  copyText='';
+  $('copy').disabled=true;
+  $('copy').textContent='复制配方';
+  return;
+}
+const num=id=>state[id]===''?NaN:Number(state[id]);const get=(id,type)=>pos(num(id),m.fields.find(x=>x[0]===id)[1])*U[type][state[id+'Unit']];let metrics=[],recipe='',formula='',warn=[];let solvent=(state.solvent||'溶剂').trim()||'溶剂';const add=(name,value,detail='')=>metrics.push({name,value,detail});try{
 if(active==='powder'||active==='mass'){let mw=pos(num('mw'),'分子量'),c=get('target','conc'),p=percent(num('purity'),'有效质量含量',true);if(active==='powder'){let mg=get('mass','mass'),v=mg*p*1000/(mw*c);add('目标母液终体积',vol(v));add('目标浓度',conc(c));add('有效物质质量',mass(mg*p));recipe=`称取／使用 ${mass(mg)} 粉末，加入 ${solvent} 溶解，定容至 ${vol(v)}。\n所得母液：${conc(c)}；有效质量含量 ${fmt(p*100)}%。`;formula='V (mL) = m (mg) × 1000 × 有效质量分数 / [MW × C (mM)]';if(v*1000<1)warn.push('终体积小于 1 μL，建议重新选择配制浓度或质量。')}else{let v=get('volume','vol'),mg=c*v*mw/(1000*p);add('需称量粉末',mass(mg));add('目标终体积',vol(v));add('目标浓度',conc(c));recipe=`称取 ${mass(mg)} 粉末，用 ${solvent} 溶解并定容至 ${vol(v)}。\n目标浓度 ${conc(c)}；有效质量含量 ${fmt(p*100)}%。`;formula='m (mg) = C (mM) × V (mL) × MW / [1000 × 有效质量分数]';if(mg<1)warn.push('称量量低于 1 mg，请核对天平最小称量值。')}}
 else if(active==='dilute'){let s=get('stock','conc'),t=get('target','conc'),v=get('volume','vol'),d=percent(num('dmso'),'母液 DMSO 含量');if(t>s)throw Error('目标浓度高于母液浓度，无法通过稀释实现。');let a=t*v/s,b=Math.max(0,v-a);add('母液取量',volUL(a));add('稀释液体积',volUL(b));add('目标终体积',volUL(v));add('工作液 DMSO',fmt(d*a/v*100)+'%','假设稀释液不含 DMSO');recipe=`取 ${volUL(a)}、${conc(s)} 母液，加入 ${volUL(b)} ${solvent}，混匀至终体积 ${volUL(v)}。\n得到 ${conc(t)} 工作液（稀释 ${fmt(s/t)} 倍）。`;formula='C₁V₁ = C₂V₂；V稀释液 = V终 − V母液';if(a*1000<1)warn.push('母液取量小于 1 μL，建议先配制中间液，再进行二次稀释。')}
 else{let s=get('stock','conc'),t=get('final','conc'),n=pos(num('fold'),'倍数'),w=get('well','vol'),count=pos(num('wells'),'孔数'),e=num('excess'),d=percent(num('dmso'),'母液 DMSO 含量');if(!Number.isInteger(count))throw Error('孔数必须为正整数。');if(!Number.isFinite(e)||e<0)throw Error('配液余量必须大于或等于 0。');let work=t*n;if(work>s)throw Error('加药液浓度高于母液浓度，请降低倍数或提高母液浓度。');let after=state.basis==='before'?w*n/(n-1):w,per=after/n,before=after-per,total=per*count*(1+e/100),a=total*work/s,b=Math.max(0,total-a);add('每孔加药体积',volUL(per));add('工作液浓度',conc(work));add('批量工作液终体积',volUL(total));add('母液取量',volUL(a));add('稀释液体积',volUL(b));add('孔内终体积',volUL(after));add('工作液 DMSO',fmt(d*a/total*100)+'%','稀释液不含 DMSO');add('孔内终 DMSO',fmt(d*t/s*100)+'%','仅计此次加药的母液贡献');recipe=`① 取 ${volUL(a)}、${conc(s)} 母液，加入 ${volUL(b)} ${solvent}，配制 ${volUL(total)}、${conc(work)}（${n}×）工作液。\n② 每孔原有 ${volUL(before)} 液体，加入 ${volUL(per)} 工作液；孔内终体积 ${volUL(after)}，终浓度 ${conc(t)}。\n③ 共 ${count} 孔，包含 ${fmt(e)}% 配液余量。`;formula='C工作 = 倍数 × C终；V加 = V终 / 倍数；V加 = V原 / (倍数 − 1)';if(a*1000<1)warn.push('母液取量小于 1 μL，建议先配制中间液。');if(per*1000<1)warn.push('单孔加药小于 1 μL，请核对移液精度。')}
