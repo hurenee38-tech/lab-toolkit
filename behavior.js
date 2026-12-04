@@ -27,7 +27,7 @@
         ['familiar', '旧物体探索时间 (s)', ['Familiar object : time (s)', 'Familiar : time (s)', 'Familiar object exploration time (s)', 'Familiar time (s)', '旧物体探索时间'], true]
       ],
       metrics: [
-        ['index', '辨别指数（新 − 旧）/（新 + 旧）'], ['preference', '新物体偏好 (%)'],
+        ['preference', '新物体偏好 (%)'], ['index', '辨别指数（新 − 旧）/（新 + 旧）'],
         ['total', '总探索时间 (s)'], ['novel', '新物体探索时间 (s)'], ['familiar', '旧物体探索时间 (s)']
       ]
     },
@@ -58,6 +58,16 @@
   const preview = find('#behaviorPreview');
   const metric = find('#behaviorMetric');
   const prism = find('#behaviorPrism');
+  const norMode = find('#behaviorNorMode');
+  const norOptions = find('#behaviorNorOptions');
+  const norGroups = find('#behaviorNorGroups');
+  const norGroup1 = find('#behaviorNorGroup1');
+  const norGroup2 = find('#behaviorNorGroup2');
+  const norStage = find('#behaviorNorStage');
+  const norStats = find('#behaviorNorStats');
+  const norSummary = find('#behaviorNorSummary');
+  const norTables = find('#behaviorNorTables');
+  let pairedGroups = [];
   let mode = 'of';
   let input;
   let output = [];
@@ -151,11 +161,155 @@
         saved[key] = select.value;
         status.textContent = '';
         resultPanel.hidden = true;
+        synchronizeNorChoices();
       });
       name.append(select);
       mappingBody.append(name);
     }
     mappingPanel.hidden = false;
+    synchronizeNorChoices();
+  }
+
+  function logGamma(value) {
+    const coefficients = [676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406,
+      12.507343278686905, -0.13857109526572012, 9.984369578019572e-6, 1.5056327351493116e-7];
+    const z = value - 1;
+    const sum = coefficients.reduce((total, coefficient, i) => total + coefficient / (z + i + 1), 0.9999999999998099);
+    const t = z + 7.5;
+    return 0.9189385332046727 + (z + 0.5) * Math.log(t) - t + Math.log(sum);
+  }
+
+  // Regularized incomplete beta, using the continued fraction and the complementary tail.
+  function betaCdf(x, a, b) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    const complement = x > (a + 1) / (a + b + 2);
+    if (complement) [x, a, b] = [1 - x, b, a];
+    const tiny = n => Math.abs(n) < 1e-30 ? 1e-30 : n;
+    let c = 1, d = 1 / tiny(1 - (a + b) * x / (a + 1)), fraction = d;
+    for (let m = 1; m <= 200; m++) {
+      const twice = 2 * m;
+      const first = m * (b - m) * x / ((a + twice - 1) * (a + twice));
+      d = 1 / tiny(1 + first * d);
+      c = tiny(1 + first / c);
+      fraction *= d * c;
+      const second = -(a + m) * (a + b + m) * x / ((a + twice) * (a + twice + 1));
+      d = 1 / tiny(1 + second * d);
+      c = tiny(1 + second / c);
+      const delta = d * c;
+      fraction *= delta;
+      if (Math.abs(delta - 1) < 3e-14) break;
+    }
+    const scale = Math.exp(a * Math.log(x) + b * Math.log1p(-x) + logGamma(a + b) - logGamma(a) - logGamma(b));
+    const probability = Math.min(1, Math.max(0, scale * fraction / a));
+    return complement ? 1 - probability : probability;
+  }
+
+  const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const pFromF = (f, df) => betaCdf(df / (df + f), df / 2, 0.5);
+
+  function pairedAnova(groups) {
+    const diffs = groups.map(group => group.map(row => row.novel - row.familiar));
+    const averages = groups.map(group => group.map(row => (row.novel + row.familiar) / 2));
+    const sizes = groups.map(group => group.length);
+    const df = sizes[0] + sizes[1] - 2;
+    const pooledVariance = vectors => vectors.reduce((sum, values) => {
+      const center = mean(values);
+      return sum + values.reduce((ss, value) => ss + (value - center) ** 2, 0);
+    }, 0) / df;
+    const diffVariance = pooledVariance(diffs);
+    const betweenVariance = pooledVariance(averages);
+    const [d1, d2] = diffs.map(mean);
+    const [a1, a2] = averages.map(mean);
+    const scale = 1 / sizes[0] + 1 / sizes[1];
+    const test = (estimate, variance) => {
+      if (!(variance > 0) || !Number.isFinite(variance)) return [null, null];
+      const f = estimate ** 2 / variance;
+      return [f, pFromF(f, df)];
+    };
+    return {
+      df,
+      effects: [
+        ['组别', ...test(a1 - a2, betweenVariance * scale)],
+        ['物体类型', ...test((d1 + d2) / 2, diffVariance * scale / 4)],
+        ['组别 × 物体类型', ...test(d1 - d2, diffVariance * scale)]
+      ],
+      comparisons: [d1, d2].map((difference, i) => {
+        const [, p] = test(difference, diffVariance / sizes[i]);
+        return [difference, p === null ? null : p * (2 - p)];
+      })
+    };
+  }
+
+  function synchronizeNorChoices() {
+    const paired = mode === 'nor' && norMode.value === 'paired';
+    norOptions.hidden = mode !== 'nor';
+    if (mode === 'nor') {
+      find('#behaviorHint').textContent = formats.nor.hint + (paired ?
+        ' 使用每只鼠配对的新、旧物体探索秒数。' : ' 新物体偏好 (%) = 新物体时间 ÷（新物体时间 + 旧物体时间）× 100。');
+    }
+    norGroups.hidden = !paired || !input;
+    if (norGroups.hidden) return;
+    const columns = mappings.nor;
+    const values = key => columns[key] === '' ? [] :
+      [...new Set(input.records.map(row => row[Number(columns[key])]))];
+    const groups = values('group').filter(Boolean);
+    const stages = values('stage');
+    const setOptions = (select, options, fallback, placeholder) => {
+      const previous = select.value;
+      select.replaceChildren(new Option(placeholder, ''), ...options.map(([value, label]) => new Option(label, value)));
+      select.value = options.some(([value]) => value === previous) ? previous : fallback;
+    };
+    [norGroup1, norGroup2].forEach((select, index) => setOptions(select,
+      groups.map(group => [group, group]), groups.length === 2 ? groups[index] : '', '请选择组别'));
+    norStage.parentElement.hidden = stages.length <= 1;
+    setOptions(norStage, stages.map((stage, index) => [String(index), stage || '未标记阶段']),
+      stages.length === 1 ? '0' : '', '请选择一个测试阶段');
+    norStage.dataset.choices = JSON.stringify(stages);
+  }
+
+  function showPairedResults(rows, names) {
+    const groups = names.map(name => rows.filter(row => row.group === name));
+    for (const group of groups) {
+      const ids = group.map(row => row.animal);
+      if (ids.some(id => !id) || new Set(ids).size !== ids.length) {
+        throw Error('选定组和阶段内的动物编号须完整且唯一，请先核对重复记录。');
+      }
+    }
+    pairedGroups = groups.map(group => group.filter(row => Number.isFinite(row.novel) && Number.isFinite(row.familiar)));
+    norSummary.textContent = names.map((name, i) => name + ' n=' + pairedGroups[i].length +
+      '（缺失或无效探索时间 ' + (groups[i].length - pairedGroups[i].length) + ' 只）').join('；');
+    norTables.replaceChildren();
+    find('#behaviorNorPrism').disabled = pairedGroups.some(group => !group.length);
+    if (pairedGroups.some(group => group.length < 2)) {
+      norTables.textContent = '每组至少需要 2 只同时有新、旧物体探索时间的动物，才能进行方差分析。';
+      return;
+    }
+    const statistics = pairedAnova(pairedGroups);
+    const pText = p => p == null ? '—' : p < 0.001 ? p.toExponential(3) : display(p);
+    const table = (heading, labels, rows) => {
+      const result = element('table');
+      const head = element('thead');
+      const header = element('tr');
+      labels.forEach(label => header.append(element('th', label)));
+      head.append(header);
+      const body = element('tbody');
+      rows.forEach(values => {
+        const row = element('tr');
+        values.forEach(value => row.append(element('td', value)));
+        body.append(row);
+      });
+      result.append(head, body);
+      norTables.append(element('h4', heading), result);
+    };
+    table('双因素重复测量 ANOVA', ['效应', 'F', '自由度', 'P'], statistics.effects.map(([label, f, p]) =>
+      [label, display(f), '1, ' + statistics.df, pText(p)]));
+    table('各组内新物体 vs 旧物体', ['组别', '新物体均值 (s)', '旧物体均值 (s)', '新 − 旧 (s)', 'Šídák 校正 P'],
+      statistics.comparisons.map(([difference, p], i) => [names[i], display(mean(pairedGroups[i].map(row => row.novel))),
+        display(mean(pairedGroups[i].map(row => row.familiar))), display(difference), pText(p)]));
+    if (statistics.effects.some(([, f]) => f === null)) {
+      norTables.append(element('p', '残差方差为零或无效时，相关检验不计算。'));
+    }
   }
 
   function parseSequence(raw) {
@@ -228,8 +382,10 @@
     return rowResult;
   }
 
+  const isPairedNor = () => mode === 'nor' && norMode.value === 'paired';
   const columnsForOutput = () => [
-    ...resultsHead.slice(0, -1), ...formats[mode].metrics.filter(([key]) => output.some(row => row[key] != null) || key === 'index'),
+    ...resultsHead.slice(0, -1), ...formats[mode].metrics.filter(([key]) => (output.some(row => row[key] != null) || key === (mode === 'nor' ? 'preference' : 'index')) &&
+      (!isPairedNor() || !['index', 'preference'].includes(key))),
     resultsHead.at(-1)
   ];
 
@@ -257,6 +413,8 @@
     columns.filter(([key]) => formats[mode].metrics.some(([candidate]) => candidate === key) &&
       output.some(row => typeof row[key] === 'number')).forEach(([key, label]) => metric.append(new Option(label, key)));
     metric.disabled = prism.disabled = !metric.options.length;
+    norStats.hidden = !isPairedNor();
+    prism.hidden = find('#behaviorMetricLabel').hidden = isPairedNor();
     resultPanel.hidden = false;
   }
 
@@ -310,6 +468,11 @@
   find('#behaviorRun').addEventListener('click', () => {
     const columns = mappings[mode];
     const missing = formats[mode].fields.filter(([key,,, required]) => required && columns[key] === '');
+    if (isPairedNor()) {
+      for (const [key, label] of metadata.slice(0, 2)) {
+        if (columns[key] === '') missing.push([key, label]);
+      }
+    }
     const used = Object.values(columns).filter(value => value !== '');
     if (missing.length || new Set(used).size !== used.length) {
       resultPanel.hidden = true;
@@ -318,7 +481,45 @@
     }
     status.textContent = '';
     output = input.records.map((row, i) => analyze(row, columns, i + 1));
+    if (isPairedNor()) {
+      const names = [norGroup1.value, norGroup2.value];
+      const stages = JSON.parse(norStage.dataset.choices);
+      if (!names.every(Boolean) || names[0] === names[1] || (stages.length > 1 && norStage.value === '')) {
+        status.textContent = '请选择两个不同的组别，以及一个测试阶段（如有多个阶段）。';
+        resultPanel.hidden = true;
+        return;
+      }
+      const stage = stages[Number(norStage.value)];
+      output = output.filter(row => names.includes(row.group) && (stage === undefined || row.stage === stage));
+      try {
+        showPairedResults(output, names);
+      } catch (error) {
+        resultPanel.hidden = true;
+        status.textContent = error.message;
+        return;
+      }
+    }
     showResults();
+  });
+
+  [norMode, norGroup1, norGroup2, norStage].forEach(control => control.addEventListener('change', () => {
+    resultPanel.hidden = true;
+    status.textContent = '';
+    if (control === norMode) synchronizeNorChoices();
+  }));
+
+  find('#behaviorNorPrism').addEventListener('click', () => {
+    const names = [norGroup1.value, norGroup2.value];
+    const width = Math.max(...pairedGroups.map(group => group.length));
+    const columns = pairedGroups.flatMap((group, index) => Array.from({length: width}, (_, i) =>
+      ({group: names[index], animal: group[i]})));
+    const rows = [
+      ['Group', ...columns.map(({group}, i) => i % width === 0 ? group : '')],
+      ['Object', ...columns.map(({animal}) => animal?.animal)],
+      ['Novel', ...columns.map(({animal}) => animal?.novel)],
+      ['Familiar', ...columns.map(({animal}) => animal?.familiar)]
+    ];
+    download(rows, 'anymaze-nor-paired-prism.csv');
   });
 
   find('#behaviorExport').addEventListener('click', () => {

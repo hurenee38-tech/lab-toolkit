@@ -18,8 +18,19 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
     </label>
     <p id="behaviorFileName" class="muted"></p>
     <div id="behaviorMapping" hidden>
+      <label id="behaviorNorOptions" hidden>NOR 计算方式
+        <select id="behaviorNorMode">
+          <option value="preference">① 新物体偏好 (%)</option>
+          <option value="paired">② 各组新旧物体探索时间 · 双因素重复测量</option>
+        </select>
+      </label>
       <h3>核对列名</h3>
       <div id="behaviorColumns" class="fields"></div>
+      <div class="fields" id="behaviorNorGroups" hidden>
+        <label>第一组<select id="behaviorNorGroup1"></select></label>
+        <label>第二组<select id="behaviorNorGroup2"></select></label>
+        <label>测试阶段<select id="behaviorNorStage"></select></label>
+      </div>
       <div class="toolbar"><button id="behaviorRun" type="button">计算结果</button></div>
     </div>
     <p id="behaviorStatus" class="error" role="status"></p>
@@ -28,9 +39,15 @@ body.tool-open header{display:none}body.tool-open footer{display:none}@media(max
     <h3>单鼠结果</h3>
     <p id="behaviorSummary" class="muted" role="status"></p>
     <div class="scroll" id="behaviorPreview" role="region" aria-label="单鼠结果表" tabindex="0"></div>
+    <div id="behaviorNorStats" hidden>
+      <p class="muted" id="behaviorNorSummary"></p>
+      <div class="scroll" id="behaviorNorTables" role="region" aria-label="NOR 方差分析和组内比较" tabindex="0"></div>
+      <p class="muted">组别为组间因素，物体类型为鼠内配对因素。组内比较使用 ANOVA 合并残差，并对两组比较做 Šídák 校正。</p>
+      <button class="secondary" id="behaviorNorPrism" type="button">导出 Prism 配对 Grouped 表</button>
+    </div>
     <div class="toolbar behavior-export">
       <button class="secondary" id="behaviorExport" type="button">导出单鼠结果 CSV</button>
-      <label>Prism 分组列指标<select id="behaviorMetric"></select></label>
+      <label id="behaviorMetricLabel">Prism 分组列指标<select id="behaviorMetric"></select></label>
       <button class="secondary" id="behaviorPrism" type="button">导出 Prism 分组列</button>
     </div>
   </div>
@@ -402,7 +419,7 @@ small, .muted, footer {
     color: #fff;
 }
 
-#behaviorColumns {
+#behaviorColumns, #behaviorNorGroups {
     margin-top: 10px;
 }
 
